@@ -15,6 +15,13 @@ String mny(num v) {
   return '$main ($other)';
 }
 
+String mnyBase(num v) => fmtMoney(v, usd: S.settings.usd);
+String mnyAlt(num v) {
+  final s = S.settings;
+  if (!s.showBoth || s.lbpRate <= 0) return '';
+  return s.usd ? fmtMoney(v * s.lbpRate, usd: false) : fmtMoney(v / s.lbpRate, usd: true);
+}
+
 String waPhone(String raw) {
   var p = raw.replaceAll(RegExp(r'[^0-9+]'), '');
   if (p.startsWith('+')) p = p.substring(1);
@@ -170,15 +177,16 @@ class CollectTab extends StatelessWidget {
           return RefreshIndicator(
             onRefresh: () async => await S.sync(),
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-              Text(t('collection'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              Panel(
-                  child: Column(children: [
-                Kv(t('billed'), mny(billed)),
-                Kv(t('collected'), mny(paid), color: kGood),
-                Kv(t('outstanding'), mny(S.totalDue), bold: true, color: kBad),
-                Kv(t('unpaid_count'), '${owing.length}'),
-              ])),
+              HeroCard(
+                  label: t('outstanding'),
+                  value: mnyBase(S.totalDue),
+                  progress: billed > 0 ? paid / billed : 0,
+                  sub: '${t('collected')} ${mnyBase(paid)}   ${t('billed')} ${mnyBase(billed)}${mnyAlt(S.totalDue).isEmpty ? '' : '\n≈ ${mnyAlt(S.totalDue)}'}'),
+              Row(children: [
+                Expanded(child: Stat(t('unpaid_count'), '${owing.length}', icon: ic('alert'), color: kBad)),
+                const SizedBox(width: 10),
+                Expanded(child: Stat(t('collected_pct'), billed > 0 ? '${(paid / billed * 100).clamp(0, 100).toStringAsFixed(0)}%' : '-', icon: ic('check'), color: kGood)),
+              ]),
               secTitle(t('unpaid_list')),
               if (owing.isEmpty) emptyState(ic('check'), t('all_paid')),
               for (final c in owing)
@@ -190,7 +198,10 @@ class CollectTab extends StatelessWidget {
                         Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                         Text(c.paid > 0 ? t('partial') : t('unpaid'), style: TextStyle(color: c.paid > 0 ? kWarn : kBad, fontSize: 13)),
                       ])),
-                      Text(mny(c.balance), style: const TextStyle(fontWeight: FontWeight.w800, color: kBad)),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(mnyBase(c.balance), style: const TextStyle(fontWeight: FontWeight.w800, color: kBad, fontSize: 16)),
+                        if (mnyAlt(c.balance).isNotEmpty) Text(mnyAlt(c.balance), style: const TextStyle(color: kMuted, fontSize: 12)),
+                      ]),
                       IconButton(
                           tooltip: t('send_reminder'),
                           icon: Icon(ic('send'), size: 20, color: kTeal),

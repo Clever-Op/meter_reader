@@ -68,8 +68,8 @@ class _LoginState extends State<LoginScreen> {
                     Center(
                         child: Container(
                             width: 68, height: 68,
-                            decoration: BoxDecoration(color: kTeal, borderRadius: BorderRadius.circular(20)),
-                            child: Icon(ic('zap'), color: Colors.white, size: 34))),
+                            decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: kInk.withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))]),
+                            child: Icon(ic('zap'), color: kAmber, size: 36))),
                     const SizedBox(height: 18),
                     Text(t('app'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),

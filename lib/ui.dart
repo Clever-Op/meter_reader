@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'store.dart';
 import 'strings.dart';
 
@@ -8,14 +8,16 @@ late Store S;
 String t(String k) => strings[S.lang]?[k] ?? strings['en']![k] ?? k;
 bool get rtl => S.lang == 'ar';
 
-const kTeal = Color(0xFF0F766E);
-const kInk = Color(0xFF14201F);
-const kMuted = Color(0xFF66737A);
-const kLine = Color(0xFFE2E7EA);
-const kBg = Color(0xFFF5F7F8);
-const kWarn = Color(0xFFB45309);
-const kBad = Color(0xFFB42318);
-const kGood = Color(0xFF15803D);
+const kTeal = Color(0xFF12304F); // primary: deep navy
+const kNavy = Color(0xFF0B1F36);
+const kInk = Color(0xFF0E1A28);
+const kAmber = Color(0xFFF2A81D); // accent: generator amber
+const kMuted = Color(0xFF6B7380);
+const kLine = Color(0xFFE7E2D6);
+const kBg = Color(0xFFF5F2EA);
+const kWarn = Color(0xFFB7791F);
+const kBad = Color(0xFFC0392B);
+const kGood = Color(0xFF1E8A57);
 
 ThemeData buildTheme() {
   final base = ColorScheme.fromSeed(seedColor: kTeal, brightness: Brightness.light).copyWith(primary: kTeal, surface: Colors.white);
@@ -84,10 +86,10 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Container(
         margin: margin ?? const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLine)),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kLine), boxShadow: [BoxShadow(color: kInk.withValues(alpha: .04), blurRadius: 12, offset: const Offset(0, 4))]),
         child: Material(
           color: Colors.transparent,
-          child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: Padding(padding: EdgeInsets.all(pad), child: child)),
+          child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: Padding(padding: EdgeInsets.all(pad), child: child)),
         ),
       );
 }
@@ -209,14 +211,164 @@ Future<bool> confirm(BuildContext c, String msg, {String? ok}) async {
   return r ?? false;
 }
 
-IconData ic(String n) => const {
-      'users': LucideIcons.users, 'chart': LucideIcons.barChart3, 'fuel': LucideIcons.fuel, 'cog': LucideIcons.settings,
-      'camera': LucideIcons.camera, 'plus': LucideIcons.plus, 'building': LucideIcons.building2, 'receipt': LucideIcons.receipt,
-      'send': LucideIcons.send, 'zap': LucideIcons.zap, 'user': LucideIcons.user, 'key': LucideIcons.keyRound,
-      'logout': LucideIcons.logOut, 'trash': LucideIcons.trash2, 'edit': LucideIcons.pencil, 'refresh': LucideIcons.refreshCw,
-      'clock': LucideIcons.clock, 'alert': LucideIcons.alertTriangle, 'check': LucideIcons.checkCircle2, 'lock': LucideIcons.lock,
-      'wallet': LucideIcons.wallet, 'trend': LucideIcons.trendingUp, 'image': LucideIcons.image, 'gauge': LucideIcons.gauge,
-      'phone': LucideIcons.phone, 'history': LucideIcons.history, 'globe': LucideIcons.languages, 'copy': LucideIcons.copy,
-      'cloud': LucideIcons.cloudOff, 'pause': LucideIcons.pauseCircle, 'play': LucideIcons.playCircle, 'calendar': LucideIcons.calendar,
-      'chev': LucideIcons.chevronRight, 'back': LucideIcons.chevronLeft,
-    }[n] ?? LucideIcons.circle;
+final Map<String, (IconData, IconData)> _icons = {
+  'users': (PhosphorIconsRegular.usersThree, PhosphorIconsFill.usersThree),
+  'chart': (PhosphorIconsRegular.chartBar, PhosphorIconsFill.chartBar),
+  'fuel': (PhosphorIconsRegular.gasPump, PhosphorIconsFill.gasPump),
+  'cog': (PhosphorIconsRegular.slidersHorizontal, PhosphorIconsFill.slidersHorizontal),
+  'camera': (PhosphorIconsRegular.camera, PhosphorIconsFill.camera),
+  'plus': (PhosphorIconsBold.plus, PhosphorIconsBold.plus),
+  'building': (PhosphorIconsRegular.buildings, PhosphorIconsFill.buildings),
+  'receipt': (PhosphorIconsRegular.receipt, PhosphorIconsFill.receipt),
+  'send': (PhosphorIconsRegular.paperPlaneTilt, PhosphorIconsFill.paperPlaneTilt),
+  'zap': (PhosphorIconsFill.lightning, PhosphorIconsFill.lightning),
+  'user': (PhosphorIconsRegular.user, PhosphorIconsFill.user),
+  'key': (PhosphorIconsRegular.key, PhosphorIconsFill.key),
+  'logout': (PhosphorIconsRegular.signOut, PhosphorIconsFill.signOut),
+  'trash': (PhosphorIconsRegular.trash, PhosphorIconsFill.trash),
+  'edit': (PhosphorIconsRegular.pencilSimpleLine, PhosphorIconsFill.pencilSimpleLine),
+  'refresh': (PhosphorIconsRegular.arrowsClockwise, PhosphorIconsBold.arrowsClockwise),
+  'clock': (PhosphorIconsRegular.clock, PhosphorIconsFill.clock),
+  'alert': (PhosphorIconsRegular.warning, PhosphorIconsFill.warning),
+  'check': (PhosphorIconsRegular.checkCircle, PhosphorIconsFill.checkCircle),
+  'lock': (PhosphorIconsRegular.lockKey, PhosphorIconsFill.lockKey),
+  'wallet': (PhosphorIconsRegular.wallet, PhosphorIconsFill.wallet),
+  'trend': (PhosphorIconsRegular.trendUp, PhosphorIconsBold.trendUp),
+  'image': (PhosphorIconsRegular.image, PhosphorIconsFill.image),
+  'gauge': (PhosphorIconsRegular.gauge, PhosphorIconsFill.gauge),
+  'phone': (PhosphorIconsRegular.phone, PhosphorIconsFill.phone),
+  'history': (PhosphorIconsRegular.clockCounterClockwise, PhosphorIconsBold.clockCounterClockwise),
+  'globe': (PhosphorIconsRegular.translate, PhosphorIconsBold.translate),
+  'copy': (PhosphorIconsRegular.copy, PhosphorIconsFill.copy),
+  'cloud': (PhosphorIconsRegular.cloudSlash, PhosphorIconsFill.cloudSlash),
+  'pause': (PhosphorIconsRegular.pauseCircle, PhosphorIconsFill.pauseCircle),
+  'play': (PhosphorIconsRegular.playCircle, PhosphorIconsFill.playCircle),
+  'calendar': (PhosphorIconsRegular.calendarBlank, PhosphorIconsFill.calendarBlank),
+  'chev': (PhosphorIconsBold.caretRight, PhosphorIconsBold.caretRight),
+  'back': (PhosphorIconsBold.caretLeft, PhosphorIconsBold.caretLeft),
+  'share': (PhosphorIconsRegular.shareNetwork, PhosphorIconsFill.shareNetwork),
+  'download': (PhosphorIconsRegular.downloadSimple, PhosphorIconsBold.downloadSimple),
+  'upload': (PhosphorIconsRegular.uploadSimple, PhosphorIconsBold.uploadSimple),
+  'file': (PhosphorIconsRegular.fileText, PhosphorIconsFill.fileText),
+  'shield': (PhosphorIconsRegular.shieldCheck, PhosphorIconsFill.shieldCheck),
+  'coins': (PhosphorIconsRegular.coins, PhosphorIconsFill.coins),
+};
+IconData ic(String n) => (_icons[n] ?? _icons['gauge']!).$1;
+IconData icf(String n) => (_icons[n] ?? _icons['gauge']!).$2;
+
+/// Dark hero card with a faint dial motif. [progress] 0..1 draws an amber bar.
+class HeroCard extends StatelessWidget {
+  const HeroCard({super.key, required this.label, required this.value, this.sub, this.progress, this.trailing});
+  final String label, value;
+  final String? sub;
+  final double? progress;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [kInk, Color(0xFF173A5E)]),
+            boxShadow: [BoxShadow(color: kNavy.withValues(alpha: .25), blurRadius: 22, offset: const Offset(0, 10))]),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: CustomPaint(
+            painter: _DialPainter(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: .66), fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: .3))),
+                  if (trailing != null) trailing!,
+                ]),
+                const SizedBox(height: 6),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.15, fontFeatures: [FontFeature.tabularFigures()]))),
+                if (progress != null) ...[
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(value: progress!.clamp(0.0, 1.0), minHeight: 7, backgroundColor: Colors.white.withValues(alpha: .14), valueColor: const AlwaysStoppedAnimation(kAmber))),
+                ],
+                if (sub != null) ...[const SizedBox(height: 10), Text(sub!, style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13.5))],
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _DialPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width * (rtl ? 0.1 : 0.9), size.height * 0.15);
+    for (var i = 1; i <= 4; i++) {
+      canvas.drawCircle(c, 34.0 * i, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withValues(alpha: .06 + (i == 2 ? .03 : 0)));
+    }
+    final p = Paint()..color = kAmber.withValues(alpha: .9)..style = PaintingStyle.stroke..strokeWidth = 3..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCircle(center: c, radius: 68), 2.4, 1.1, false, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+/// Odometer-style reading: dark digit cells, last one amber.
+class Odo extends StatelessWidget {
+  const Odo(this.text, {super.key, this.small = true});
+  final String text;
+  final bool small;
+  @override
+  Widget build(BuildContext context) {
+    final cs = text.split('');
+    final w = small ? 15.0 : 22.0, h = small ? 22.0 : 32.0;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < cs.length; i++)
+          cs[i] == ',' || cs[i] == '.'
+              ? SizedBox(width: 4, child: Text(cs[i], style: TextStyle(color: kMuted, fontWeight: FontWeight.w800, fontSize: small ? 12 : 16)))
+              : Container(
+                  width: w, height: h, margin: const EdgeInsets.only(right: 2),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(4)),
+                  child: Text(cs[i], style: TextStyle(color: i == cs.length - 1 ? kAmber : Colors.white, fontWeight: FontWeight.w800, fontSize: small ? 13 : 19, fontFeatures: const [FontFeature.tabularFigures()]))),
+      ]),
+    );
+  }
+}
+
+/// Floating dark dock navigation.
+class Dock extends StatelessWidget {
+  const Dock({super.key, required this.index, required this.items, required this.onTap});
+  final int index;
+  final List<(String, String)> items; // icon key, label
+  final ValueChanged<int> onTap;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(26), boxShadow: [BoxShadow(color: kInk.withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))]),
+        child: Row(children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(color: i == index ? kAmber : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(i == index ? icf(items[i].$1) : ic(items[i].$1), size: 22, color: i == index ? kInk : Colors.white.withValues(alpha: .7)),
+                    const SizedBox(height: 3),
+                    Text(items[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: i == index ? kInk : Colors.white.withValues(alpha: .7))),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      );
+}

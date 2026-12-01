@@ -9,6 +9,7 @@ import 'logic.dart';
 import 'models.dart';
 import 'screens_costs.dart';
 import 'screens_pay.dart';
+import 'screens_tools.dart';
 import 'screens_settings.dart';
 import 'ui.dart';
 
@@ -30,22 +31,19 @@ class _HomeShellState extends State<HomeShell> {
       if (owner) const ReportsTab(),
       const SettingsTab(),
     ];
-    final dests = <NavigationDestination>[
-      NavigationDestination(icon: Icon(ic('users')), label: t('customers')),
-      if (owner) NavigationDestination(icon: Icon(ic('wallet')), label: t('collection')),
-      if (owner) NavigationDestination(icon: Icon(ic('fuel')), label: t('costs')),
-      if (owner) NavigationDestination(icon: Icon(ic('chart')), label: t('reports')),
-      NavigationDestination(icon: Icon(ic('cog')), label: t('settings')),
+    final dests = <(String, String)>[
+      ('users', t('customers')),
+      if (owner) ('wallet', t('collection')),
+      if (owner) ('fuel', t('costs')),
+      if (owner) ('chart', t('reports')),
+      ('cog', t('settings')),
     ];
     if (i >= pages.length) i = 0;
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         body: SafeArea(child: IndexedStack(index: i, children: pages)),
-        bottomNavigationBar: Container(
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: kLine))),
-          child: NavigationBar(selectedIndex: i, onDestinationSelected: (v) => setState(() => i = v), destinations: dests),
-        ),
+        bottomNavigationBar: Dock(index: i, items: dests, onTap: (v) => setState(() => i = v)),
       ),
     );
   }
@@ -65,20 +63,7 @@ class CustomersTab extends StatelessWidget {
               if (e != null && context.mounted) toast(context, errText(e));
             },
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-              Row(children: [
-                Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(b?.name.isNotEmpty == true ? b!.name : t('app'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                  Text('${b?.code ?? ''} · ${S.me?.username ?? ''}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
-                ])),
-                if (S.isOwner)
-                  FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerForm())),
-                      icon: Icon(ic('plus'), size: 18),
-                      label: Text(t('add'))),
-              ]),
-              const SizedBox(height: 12),
+              _hero(context, b),
               if (S.offline) _banner(ic('cloud'), t('offline'), kWarn),
               if (S.queue.isNotEmpty) _banner(ic('clock'), '${S.queue.length} ${t('pending')}', kWarn),
               if (S.isOwner && left != null && left <= 5)
@@ -92,6 +77,26 @@ class CustomersTab extends StatelessWidget {
         },
       );
 
+  Widget _hero(BuildContext context, Business? b) {
+    final now = DateTime.now();
+    final total = S.customers.length;
+    final done = S.customers.where((c) => c.last != null && c.last!.date.year == now.year && c.last!.date.month == now.month).length;
+    return HeroCard(
+      label: '${b?.name.isNotEmpty == true ? b!.name : t('app')}  ·  ${b?.code ?? ''}',
+      value: '$done / $total',
+      sub: '${t('read_this_month')}  ·  ${S.me?.username ?? ''}',
+      progress: total == 0 ? 0 : done / total,
+      trailing: S.isOwner
+          ? GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerForm())),
+              child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(color: kAmber, borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(ic('plus'), size: 15, color: kInk), const SizedBox(width: 4), Text(t('add'), style: const TextStyle(color: kInk, fontWeight: FontWeight.w800, fontSize: 13))])))
+          : null,
+    );
+  }
+
   Widget _banner(IconData i, String m, Color c) => Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
@@ -101,27 +106,41 @@ class CustomersTab extends StatelessWidget {
 
   Widget _tile(BuildContext context, Customer c) {
     final last = c.last;
+    final owner = S.isOwner;
+    final bal = c.balance;
+    final ring = !owner ? kTeal : bal <= 0.005 ? kGood : (c.paid > 0 ? kWarn : kBad);
+    final now = DateTime.now();
+    final read = last != null && last.date.year == now.year && last.date.month == now.month;
     return Panel(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerScreen(c.id))),
       child: Row(children: [
         Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(color: kTeal.withValues(alpha: .09), borderRadius: BorderRadius.circular(12)),
-            child: Center(child: Text(c.name.isEmpty ? '?' : c.name.characters.first, style: const TextStyle(color: kTeal, fontWeight: FontWeight.w800, fontSize: 18)))),
+            width: 46, height: 46,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring, width: 2.2), color: ring.withValues(alpha: .08)),
+            child: Center(child: Text(c.name.isEmpty ? '?' : c.name.characters.first, style: TextStyle(color: ring, fontWeight: FontWeight.w800, fontSize: 18)))),
         const SizedBox(width: 12),
         Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16.5)),
-          const SizedBox(height: 2),
-          Text(
-              [
-                if (c.meterNo.isNotEmpty) '${t('meter')} ${c.meterNo}',
-                '${t('last')}: ${fmtNum(c.lastValue, dec: S.settings.decimals)}',
-                if (S.isOwner && c.assignedTo != null) S.nameOf(c.assignedTo),
-              ].join(' · '),
-              style: const TextStyle(color: kMuted, fontSize: 13.5)),
+          Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
+          const SizedBox(height: 3),
+          Row(children: [
+            if (read) ...[Icon(icf('check'), size: 14, color: kGood), const SizedBox(width: 4)],
+            Flexible(
+                child: Text(
+                    [
+                      if (c.meterNo.isNotEmpty) c.meterNo,
+                      if (owner && bal > 0.005) mnyBase(bal),
+                      if (owner && c.assignedTo != null && bal <= 0.005) S.nameOf(c.assignedTo),
+                    ].join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: owner && bal > 0.005 ? ring : kMuted, fontSize: 13.5, fontWeight: owner && bal > 0.005 ? FontWeight.w700 : FontWeight.w500))),
+          ]),
         ])),
-        if (last != null && last.pending) Icon(ic('clock'), size: 18, color: kWarn) else Icon(ic('chev'), color: kMuted, size: 20),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Odo(fmtNum(c.lastValue, dec: S.settings.decimals).replaceAll(',', '')),
+          if (last != null && last.pending) Padding(padding: const EdgeInsets.only(top: 4), child: Icon(ic('clock'), size: 14, color: kWarn)),
+        ]),
       ]),
     );
   }
@@ -209,6 +228,26 @@ class BillSheet extends StatelessWidget {
   const BillSheet(this.c, this.r, {super.key});
   final Customer c;
   final ReadingRec r;
+
+  Future<void> _edit(BuildContext context) async {
+    final ctl = TextEditingController(text: '${r.value}');
+    final nav = Navigator.of(context);
+    final v = await showDialog<double>(
+        context: context,
+        builder: (ctx) => Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: AlertDialog(
+              title: Text(t('edit_reading')),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [Text(t('edit_reading_hint'), style: const TextStyle(color: kMuted, fontSize: 13.5)), const SizedBox(height: 12), Fld(ctl, t('reading'), num: true)]),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+                TextButton(onPressed: () => Navigator.pop(ctx, parseNum(ctl.text)), child: Text(t('save'))),
+              ],
+            )));
+    if (v == null) return;
+    await S.editReading(c, r, v);
+    nav.pop();
+  }
   @override
   Widget build(BuildContext context) {
     final dec = S.settings.decimals;
@@ -232,6 +271,29 @@ class BillSheet extends StatelessWidget {
             const SizedBox(height: 14),
             FilledButton.icon(onPressed: () => sendWhatsApp(context, c, r), icon: Icon(ic('send'), size: 18), label: Text(t('send_wa'))),
             const SizedBox(height: 8),
+            OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceScreen(c, r)));
+                },
+                icon: Icon(ic('file'), size: 18),
+                label: Text(t('share_invoice'))),
+            const SizedBox(height: 8),
+            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending)
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(onPressed: () => _edit(context), icon: Icon(ic('edit'), size: 18), label: Text(t('edit_reading')))),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: kBad, minimumSize: const Size(56, 50)),
+                    onPressed: () async {
+                      final nav = Navigator.of(context);
+                      if (!await confirm(context, t('delete_reading_q'))) return;
+                      await S.deleteReading(c, r);
+                      nav.pop();
+                    },
+                    child: Icon(ic('trash'), size: 19)),
+              ]),
+            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending) const SizedBox(height: 8),
             OutlinedButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: billText(c, r)));

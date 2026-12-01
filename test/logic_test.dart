@@ -80,4 +80,30 @@ void main() {
       expect(isAbnormal(500, [100]), false);
     });
   });
+
+  group('csv', () {
+    test('parse quotes, semicolons and BOM', () {
+      final r = parseCsv('\uFEFFName;Meter;Phone\r\n"Ali, Jr";M1;03 111\r\nSara;M2;\r\n');
+      expect(r.length, 3);
+      expect(r[1][0], 'Ali, Jr');
+      expect(r[2][2], '');
+    });
+    test('customers from English and Arabic headers', () {
+      final a = csvToCustomers(parseCsv('name,meter,phone,amps\nAli,M1,03 1,10\n'));
+      expect(a.single['amps'], '10');
+      final b = csvToCustomers(parseCsv('الاسم,العداد,الهاتف,الرصيد\nعلي,5,70 1,12\n'));
+      expect(b.single['name'], 'علي');
+      expect(b.single['opening'], '12');
+    });
+    test('no header uses positional columns', () {
+      final c = csvToCustomers(parseCsv('Ali,M9,03 5,5,100,0\n'));
+      expect(c.single['meter'], 'M9');
+      expect(c.single['start'], '100');
+    });
+    test('round trip', () {
+      final t = toCsv([['a', 'b,c'], ['x"y', 1]]);
+      expect(parseCsv(t)[1][0], 'x"y');
+      expect(parseCsv(t)[0][1], 'b,c');
+    });
+  });
 }

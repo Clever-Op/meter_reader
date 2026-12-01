@@ -1,0 +1,299 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'logic.dart';
+import 'models.dart';
+import 'screens_pay.dart';
+import 'ui.dart';
+
+Future<void> shareBytes(BuildContext context, List<int> bytes, String name, {String? text}) async {
+  final dir = await getTemporaryDirectory();
+  final f = File('${dir.path}/$name');
+  await f.writeAsBytes(bytes, flush: true);
+  await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], text: text));
+}
+
+// ---------------- invoice image ----------------
+class InvoiceScreen extends StatefulWidget {
+  const InvoiceScreen(this.c, this.r, {super.key});
+  final Customer c;
+  final ReadingRec r;
+  @override
+  State<InvoiceScreen> createState() => _InvoiceState();
+}
+
+class _InvoiceState extends State<InvoiceScreen> {
+  final key = GlobalKey();
+  bool busy = false;
+
+  Future<void> share() async {
+    setState(() => busy = true);
+    try {
+      final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final img = await b.toImage(pixelRatio: 3);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (!mounted) return;
+      await shareBytes(context, data!.buffer.asUint8List(), 'invoice-${widget.c.meterNo.isEmpty ? widget.c.id.substring(0, 6) : widget.c.meterNo}.png');
+    } catch (_) {
+      if (mounted) toast(context, t('e_generic'));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(title: Text(t('invoice'))),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+            RepaintBoundary(key: key, child: InvoiceCard(widget.c, widget.r)),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: busy ? null : share, icon: Icon(ic('share'), size: 20), label: Text(t('share_invoice'))),
+          ]),
+        ),
+      );
+}
+
+class InvoiceCard extends StatelessWidget {
+  const InvoiceCard(this.c, this.r, {super.key});
+  final Customer c;
+  final ReadingRec r;
+  @override
+  Widget build(BuildContext context) {
+    final dec = S.settings.decimals;
+    final fee = r.total - r.kwh * r.price - r.ampCharge;
+    final bal = c.balance;
+    Widget row(String k, String v, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Expanded(child: Text(k, style: const TextStyle(color: kMuted, fontSize: 14.5))),
+          Text(v, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: bold ? 17 : 15)),
+        ]));
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+            color: kInk,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: Row(children: [
+              Container(
+                  width: 42, height: 42,
+                  decoration: BoxDecoration(color: kAmber, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(ic('zap'), color: kInk, size: 24)),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(S.business?.name.isNotEmpty == true ? S.business!.name : t('app'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(t('invoice'), style: TextStyle(color: Colors.white.withValues(alpha: .65), fontSize: 13)),
+              ])),
+              Text(DateFormat('yyyy-MM-dd').format(r.date), style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 13.5, fontWeight: FontWeight.w600)),
+            ])),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              if (c.meterNo.isNotEmpty) Text('${t('meter')} ${c.meterNo}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+              const SizedBox(height: 10),
+              Center(child: Odo(fmtNum(r.value, dec: dec).replaceAll(',', ''), small: false)),
+              const SizedBox(height: 6),
+              row(t('previous'), fmtNum(r.previous, dec: dec)),
+              row(t('current'), fmtNum(r.value, dec: dec)),
+              row('kWh', fmtNum(r.kwh, dec: dec)),
+              row(t('price_kwh'), mnyBase(r.price)),
+              if (r.ampCharge > 0) row(t('amps'), mnyBase(r.ampCharge)),
+              if (fee > 0.0001) row(t('fee'), mnyBase(fee)),
+              const Divider(height: 22),
+              row(t('total'), mnyBase(r.total), bold: true),
+              if (mnyAlt(r.total).isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: Text(mnyAlt(r.total), style: const TextStyle(color: kMuted, fontSize: 13))),
+              const SizedBox(height: 10),
+              Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: (bal > 0.005 ? kBad : kGood).withValues(alpha: .09), borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    Icon(bal > 0.005 ? ic('alert') : ic('check'), color: bal > 0.005 ? kBad : kGood, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(bal > 0.005 ? t('balance') : t('all_paid'), style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.005 ? kBad : kGood))),
+                    if (bal > 0.005) Text(mnyBase(bal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kBad)),
+                  ])),
+            ])),
+      ]),
+    );
+  }
+}
+
+// ---------------- data, backup, import ----------------
+class DataScreen extends StatefulWidget {
+  const DataScreen({super.key});
+  @override
+  State<DataScreen> createState() => _DataState();
+}
+
+class _DataState extends State<DataScreen> {
+  bool busy = false;
+
+  Future<void> _exportCsv(String name, List<List<Object?>> rows) async {
+    await shareBytes(context, utf8.encode(toCsv(rows)), '$name-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv');
+  }
+
+  Future<void> customersCsv() => _exportCsv('customers', [
+        [t('name'), t('meter'), t('phone'), t('amps'), t('last_reading'), t('billed'), t('collected'), t('balance')],
+        for (final c in S.customers) [c.name, c.meterNo, c.phone, c.amps, c.lastValue, c.billed.toStringAsFixed(2), c.paid.toStringAsFixed(2), c.balance.toStringAsFixed(2)],
+      ]);
+
+  Future<void> readingsCsv() => _exportCsv('readings', [
+        ['date', t('name'), t('meter'), t('previous'), t('current'), 'kWh', t('total')],
+        for (final c in S.customers) for (final r in c.readings) [DateFormat('yyyy-MM-dd HH:mm').format(r.date), c.name, c.meterNo, r.previous, r.value, r.kwh, r.total.toStringAsFixed(2)],
+      ]);
+
+  Future<void> paymentsCsv() => _exportCsv('payments', [
+        ['date', t('name'), t('amount'), 'currency', t('note')],
+        for (final c in S.customers) for (final p in c.payments) [DateFormat('yyyy-MM-dd HH:mm').format(p.date), c.name, p.amount, p.currency, p.note],
+      ]);
+
+  Future<void> backup() async {
+    final j = {
+      'exported_at': DateTime.now().toIso8601String(),
+      'business': S.business?.toJson(),
+      'settings': S.settings.toJson(),
+      'customers': [for (final c in S.customers) c.toJson()],
+      'readings': [for (final c in S.customers) for (final r in c.readings) r.toJson()],
+      'payments': [for (final p in S.payments) p.toJson()],
+      'fuel': [for (final f in S.fuel) f.toJson()],
+      'expenses': [for (final e in S.expenses) e.toJson()],
+    };
+    await shareBytes(context, utf8.encode(const JsonEncoder.withIndent(' ').convert(j)), 'backup-${S.business?.code ?? 'meter'}-${DateFormat('yyyyMMdd').format(DateTime.now())}.json');
+  }
+
+  Future<void> importCsv() async {
+    final res = await FilePicker.pickFiles(type: FileType.any, withData: true);
+    if (res == null || res.files.isEmpty || !mounted) return;
+    final f = res.files.first;
+    if (f.name.toLowerCase().endsWith('.xlsx') || f.name.toLowerCase().endsWith('.xls')) {
+      toast(context, t('xlsx_hint'));
+      return;
+    }
+    final bytes = f.bytes ?? await File(f.path!).readAsBytes();
+    final rows = csvToCustomers(parseCsv(utf8.decode(bytes, allowMalformed: true)));
+    if (rows.isEmpty) {
+      toast(context, t('import_none'));
+      return;
+    }
+    final existing = {for (final c in S.customers) '${c.name.toLowerCase()}|${c.meterNo}'};
+    final fresh = <Customer>[];
+    for (final r in rows) {
+      if (existing.contains('${r['name']!.toLowerCase()}|${r['meter']}')) continue;
+      fresh.add(Customer(
+          id: newId(), name: r['name']!, meterNo: r['meter'] ?? '', phone: r['phone'] ?? '', startReading: parseNum(r['start'] ?? '') ?? 0,
+          amps: parseNum(r['amps'] ?? '') ?? 0, openingBalance: parseNum(r['opening'] ?? '') ?? 0, assignedTo: S.readers.firstOrNull?.id ?? S.me?.id));
+    }
+    if (!mounted) return;
+    if (fresh.isEmpty) {
+      toast(context, t('import_dupes'));
+      return;
+    }
+    if (!await confirm(context, '${t('import_q')} ${fresh.length}', ok: t('import'))) return;
+    setState(() => busy = true);
+    final e = await S.importCustomers(fresh);
+    if (!mounted) return;
+    setState(() => busy = false);
+    toast(context, e == null ? '${t('imported')} ${fresh.length}' : errText(e));
+  }
+
+  Widget _row(String icon, String title, String sub, VoidCallback onTap) => Panel(
+      onTap: busy ? null : onTap,
+      child: Row(children: [
+        Container(width: 40, height: 40, decoration: BoxDecoration(color: kTeal.withValues(alpha: .08), borderRadius: BorderRadius.circular(12)), child: Icon(ic(icon), color: kTeal, size: 21)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)), Text(sub, style: const TextStyle(color: kMuted, fontSize: 12.5))])),
+        Icon(ic('chev'), color: kMuted, size: 18),
+      ]));
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(title: Text(t('data_backup'))),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+            secTitle(t('backup')),
+            _row('shield', t('backup_json'), t('backup_hint'), backup),
+            secTitle(t('export')),
+            _row('download', t('export_customers'), 'CSV · Excel', customersCsv),
+            _row('download', t('export_readings'), 'CSV · Excel', readingsCsv),
+            _row('download', t('export_payments'), 'CSV · Excel', paymentsCsv),
+            secTitle(t('import')),
+            _row('upload', t('import_customers'), t('import_hint'), importCsv),
+            secTitle(t('audit')),
+            _row('history', t('audit_log'), t('audit_hint'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditScreen()))),
+            if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+          ]),
+        ),
+      );
+}
+
+class AuditScreen extends StatefulWidget {
+  const AuditScreen({super.key});
+  @override
+  State<AuditScreen> createState() => _AuditState();
+}
+
+class _AuditState extends State<AuditScreen> {
+  List<Map<String, dynamic>>? rows;
+  @override
+  void initState() {
+    super.initState();
+    S.loadAudit().then((r) {
+      if (mounted) setState(() => rows = r);
+    });
+  }
+
+  String _line(Map<String, dynamic> r) {
+    final d = Map<String, dynamic>.from(r['detail'] ?? {});
+    final who = d['customer'] ?? '';
+    switch ('${r['entity']}:${r['action']}') {
+      case 'reading:edit':
+        return '$who: ${d['old_value']} → ${d['new_value']}';
+      case 'reading:delete':
+        return '$who: ${d['value']}';
+      case 'payment:add':
+        return '$who: ${d['amount']} ${d['currency']}';
+      case 'payment:delete':
+        return '${d['amount']} ${d['currency']}';
+      case 'customers:import':
+        return '${d['count']}';
+    }
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(title: Text(t('audit_log'))),
+          body: rows == null
+              ? const Center(child: CircularProgressIndicator())
+              : rows!.isEmpty
+                  ? emptyState(ic('history'), t('audit_none'))
+                  : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+                      for (final r in rows!)
+                        Panel(
+                            child: Row(children: [
+                          Icon(r['action'] == 'delete' ? ic('trash') : r['action'] == 'edit' ? ic('edit') : ic('plus'), size: 19, color: r['action'] == 'delete' ? kBad : kTeal),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${t('a_${r['entity']}')} · ${t('a_${r['action']}')}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            if (_line(r).isNotEmpty) Text(_line(r), style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                          ])),
+                          Text(DateFormat('MM-dd HH:mm').format(DateTime.parse(r['at']).toLocal()), style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                        ])),
+                    ]),
+        ),
+      );
+}

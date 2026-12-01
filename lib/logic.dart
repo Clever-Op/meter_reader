@@ -206,3 +206,92 @@ Report buildReport(DateTime from, DateTime to,
   }
   return r;
 }
+
+
+/// ---------- CSV ----------
+String csvCell(Object? v) {
+  final s = v == null ? '' : '$v';
+  return s.contains(RegExp(r'[",;\n\r]')) ? '"${s.replaceAll('"', '""')}"' : s;
+}
+
+/// UTF-8 BOM first so Excel opens Arabic text correctly.
+String toCsv(List<List<Object?>> rows) => '\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n';
+
+List<List<String>> parseCsv(String text) {
+  var t = text.startsWith('\uFEFF') ? text.substring(1) : text;
+  final first = t.split('\n').first;
+  final delim = [',', ';', '\t'].reduce((a, b) => first.split(a).length >= first.split(b).length ? a : b);
+  final rows = <List<String>>[];
+  var row = <String>[], cell = StringBuffer(), q = false;
+  void endCell() {
+    row.add(cell.toString().trim());
+    cell = StringBuffer();
+  }
+
+  void endRow() {
+    endCell();
+    if (row.any((c) => c.isNotEmpty)) rows.add(row);
+    row = <String>[];
+  }
+
+  for (var i = 0; i < t.length; i++) {
+    final ch = t[i];
+    if (q) {
+      if (ch == '"') {
+        if (i + 1 < t.length && t[i + 1] == '"') {
+          cell.write('"');
+          i++;
+        } else {
+          q = false;
+        }
+      } else {
+        cell.write(ch);
+      }
+    } else if (ch == '"') {
+      q = true;
+    } else if (ch == delim) {
+      endCell();
+    } else if (ch == '\n') {
+      endRow();
+    } else if (ch != '\r') {
+      cell.write(ch);
+    }
+  }
+  if (cell.isNotEmpty || row.isNotEmpty) endRow();
+  return rows;
+}
+
+/// Maps CSV rows to customer fields. Header names (English or Arabic) are
+/// matched; without a recognised header the order is
+/// name, meter, phone, amps, start reading, opening balance.
+List<Map<String, String>> csvToCustomers(List<List<String>> rows) {
+  if (rows.isEmpty) return [];
+  String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '');
+  const keys = {
+    'name': ['name', 'الاسم', 'اسم', 'customer', 'الزبون'],
+    'meter': ['meter', 'meterno', 'العداد', 'رقمالعداد'],
+    'phone': ['phone', 'mobile', 'whatsapp', 'الهاتف', 'رقمالهاتف', 'الموبايل', 'الواتساب'],
+    'amps': ['amps', 'amp', 'الأمبير', 'امبير', 'أمبير'],
+    'start': ['start', 'startreading', 'reading', 'قراءةالبداية', 'القراءة'],
+    'opening': ['opening', 'openingbalance', 'balance', 'رصيد', 'الرصيد', 'رصيدسابق'],
+  };
+  final head = rows.first.map(norm).toList();
+  final idx = <String, int>{};
+  keys.forEach((k, names) {
+    final i = head.indexWhere((h) => names.map(norm).contains(h));
+    if (i >= 0) idx[k] = i;
+  });
+  var body = rows;
+  if (idx.containsKey('name')) {
+    body = rows.sublist(1);
+  } else {
+    idx
+      ..clear()
+      ..addAll({'name': 0, 'meter': 1, 'phone': 2, 'amps': 3, 'start': 4, 'opening': 5});
+  }
+  return [
+    for (final r in body)
+      if (idx['name']! < r.length && r[idx['name']!].isNotEmpty)
+        {for (final k in keys.keys) k: (idx[k] != null && idx[k]! < r.length) ? r[idx[k]!] : ''}
+  ];
+}

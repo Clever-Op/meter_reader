@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'logic.dart';
+import 'screens_tools.dart';
 import 'ui.dart';
 
 class SettingsTab extends StatefulWidget {
@@ -136,6 +137,15 @@ class _SettingsTabState extends State<SettingsTab> {
               Text(t('tpl_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
               const SizedBox(height: 12),
               FilledButton(onPressed: busy ? null : saveOwner, child: Text(t('save'))),
+              secTitle(t('data_backup')),
+              Panel(
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DataScreen())),
+                  child: Row(children: [
+                    Icon(ic('shield'), color: kTeal),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(t('data_backup'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Icon(ic('chev'), color: kMuted, size: 20),
+                  ])),
               secTitle(t('team')),
               Panel(
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersScreen())),

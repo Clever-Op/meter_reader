@@ -110,14 +110,65 @@ class Store extends ChangeNotifier {
         id: newId(), customerId: c.id, amount: amount, currency: currency, rate: settings.lbpRate,
         base: toBase(amount, currency, settings.lbpRate, settings.usd), date: DateTime.now(), note: note);
     final e = await _w(await cloud.post('/rest/v1/payments', {...p.toJson(), 'owner_id': me!.ownerId, 'created_by': me!.id}));
-    if (e == null) await sync();
+    if (e == null) {
+      await audit('add', 'payment', p.id, {'customer': c.name, 'amount': amount, 'currency': currency});
+      await sync();
+    }
     return e;
   }
 
   Future<String?> deletePayment(Payment p) async {
     final e = await _w(await cloud.delete('/rest/v1/payments?id=eq.${p.id}'));
-    if (e == null) await sync();
+    if (e == null) {
+      await audit('delete', 'payment', p.id, {'amount': p.amount, 'currency': p.currency});
+      await sync();
+    }
     return e;
+  }
+
+  Future<void> audit(String action, String entity, String? id, Map<String, dynamic> detail) async {
+    if (me == null) return;
+    try {
+      await cloud.post('/rest/v1/audit_log', {'owner_id': me!.ownerId, 'user_id': me!.id, 'action': action, 'entity': entity, 'entity_id': id, 'detail': detail});
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> loadAudit() async {
+    final r = await cloud.get('/rest/v1/audit_log?select=*&order=at.desc&limit=200');
+    return r.ok ? List<Map<String, dynamic>>.from(r.body as List) : [];
+  }
+
+  /// Owner correction of a reading. Only the newest reading of a customer can be
+  /// edited, so older bills never go out of sync. Every change is logged.
+  Future<String?> editReading(Customer c, ReadingRec r, double value) async {
+    final kwh = value - r.previous < 0 ? 0.0 : value - r.previous;
+    final total = kwh * r.price + r.ampCharge + settings.fee;
+    final e = await _w(await cloud.patch('/rest/v1/readings?id=eq.${r.id}', {'value': value, 'kwh': kwh, 'total': total}));
+    if (e == null) {
+      await audit('edit', 'reading', r.id, {'customer': c.name, 'old_value': r.value, 'new_value': value, 'old_total': r.total, 'new_total': total});
+      await sync();
+    }
+    return e;
+  }
+
+  Future<String?> deleteReading(Customer c, ReadingRec r) async {
+    final e = await _w(await cloud.delete('/rest/v1/readings?id=eq.${r.id}'));
+    if (e == null) {
+      await audit('delete', 'reading', r.id, {'customer': c.name, 'value': r.value, 'total': r.total});
+      await sync();
+    }
+    return e;
+  }
+
+  Future<String?> importCustomers(List<Customer> list) async {
+    final body = [for (final c in list) {...c.toJson(), 'owner_id': me!.ownerId}];
+    for (var i = 0; i < body.length; i += 200) {
+      final e = await _w(await cloud.post('/rest/v1/customers', body.sublist(i, i + 200 > body.length ? body.length : i + 200)));
+      if (e != null) return e;
+    }
+    await audit('import', 'customers', null, {'count': list.length});
+    await sync();
+    return null;
   }
 
   void _applyQueue() {
