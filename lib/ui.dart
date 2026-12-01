@@ -37,14 +37,20 @@ ThemeData buildTheme() {
         focusedBorder: ob(kTeal, 1.6), contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-            backgroundColor: kTeal, minimumSize: const Size(0, 50),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 16, fontWeight: FontWeight.w700))),
+            backgroundColor: kAmber, foregroundColor: kInk,
+            disabledBackgroundColor: const Color(0xFFD9D4C7), disabledForegroundColor: const Color(0xFF7A7568),
+            minimumSize: const Size(0, 54), padding: const EdgeInsets.symmetric(horizontal: 22),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 17, fontWeight: FontWeight.w800))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-            foregroundColor: kInk, minimumSize: const Size(0, 50), side: const BorderSide(color: kLine),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 15, fontWeight: FontWeight.w600))),
+            foregroundColor: kInk, backgroundColor: Colors.white, minimumSize: const Size(0, 52), side: const BorderSide(color: kTeal, width: 1.4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 16, fontWeight: FontWeight.w700))),
+    textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+            foregroundColor: kTeal, minimumSize: const Size(0, 46),
+            textStyle: const TextStyle(fontFamily: 'Tajawal', fontSize: 15.5, fontWeight: FontWeight.w700))),
     navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white, indicatorColor: kTeal.withValues(alpha: .12), height: 66,
         labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
