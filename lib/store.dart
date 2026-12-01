@@ -1,0 +1,356 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'cloud.dart';
+import 'models.dart';
+
+class Store extends ChangeNotifier {
+  Store(this.prefs) : cloud = Cloud(prefs) {
+    lang = prefs.getString('lang') ?? 'ar';
+    _loadCache();
+  }
+  final SharedPreferences prefs;
+  final Cloud cloud;
+
+  String lang = 'ar';
+  Profile? me;
+  Business? business;
+  Settings settings = Settings();
+  List<Customer> customers = [];
+  List<Profile> readers = [];
+  List<FuelRec> fuel = [];
+  List<ExpenseRec> expenses = [];
+  List<Business> adminBiz = [];
+  List<Map<String, dynamic>> queue = [];
+  bool syncing = false, offline = false;
+  DateTime? lastSync;
+
+  bool get loggedIn => cloud.hasSession && me != null;
+  bool get isOwner => me?.role == 'owner';
+  bool get isAdmin => me?.role == 'admin';
+  bool get blocked => !isAdmin && business != null && !business!.usable;
+  String nameOf(String? id) {
+    if (id == null) return '-';
+    if (id == me?.id) return me!.username;
+    for (final p in readers) {
+      if (p.id == id) return p.username;
+    }
+    return '-';
+  }
+
+  Future<void> setLang(String l) async {
+    lang = l;
+    await prefs.setString('lang', l);
+    notifyListeners();
+  }
+
+  // ---------- cache ----------
+  void _loadCache() {
+    try {
+      final c = prefs.getString('cache');
+      if (c != null) {
+        final j = jsonDecode(c);
+        me = j['me'] == null ? null : Profile.fromJson(j['me']);
+        business = j['business'] == null ? null : Business.fromJson(j['business']);
+        settings = Settings.fromJson(j['settings'] ?? {});
+        readers = [for (final p in j['readers'] ?? []) Profile.fromJson(p)];
+        fuel = [for (final p in j['fuel'] ?? []) FuelRec.fromJson(p)];
+        expenses = [for (final p in j['expenses'] ?? []) ExpenseRec.fromJson(p)];
+        customers = [for (final p in j['customers'] ?? []) Customer.fromJson(p)];
+        final rs = [for (final p in j['readings'] ?? []) ReadingRec.fromJson(p)];
+        _attach(rs);
+      }
+      final q = prefs.getString('queue');
+      if (q != null) queue = List<Map<String, dynamic>>.from(jsonDecode(q));
+      _applyQueue();
+    } catch (_) {}
+  }
+
+  void _attach(List<ReadingRec> rs) {
+    final m = {for (final c in customers) c.id: c};
+    for (final c in customers) {
+      c.readings = [];
+    }
+    for (final r in rs) {
+      m[r.customerId]?.readings.add(r);
+    }
+    for (final c in customers) {
+      c.readings.sort((a, b) => b.date.compareTo(a.date));
+    }
+  }
+
+  void _applyQueue() {
+    for (final q in queue) {
+      final r = ReadingRec.fromJson(q['reading']);
+      r.pending = true;
+      final c = customers.where((x) => x.id == r.customerId).firstOrNull;
+      if (c != null && !c.readings.any((x) => x.id == r.id)) {
+        c.readings.insert(0, r);
+        c.readings.sort((a, b) => b.date.compareTo(a.date));
+      }
+    }
+  }
+
+  Future<void> _saveCache() async {
+    final rs = [for (final c in customers) for (final r in c.readings) if (!r.pending) r.toJson()];
+    await prefs.setString(
+        'cache',
+        jsonEncode({
+          'me': me?.toJson(), 'business': business?.toJson(), 'settings': settings.toJson(),
+          'readers': [for (final p in readers) p.toJson()],
+          'fuel': [for (final f in fuel) f.toJson()],
+          'expenses': [for (final f in expenses) f.toJson()],
+          'customers': [for (final c in customers) c.toJson()],
+          'readings': rs,
+        }));
+  }
+
+  Future<void> _saveQueue() => prefs.setString('queue', jsonEncode(queue));
+
+  // ---------- auth ----------
+  Future<String?> login(String code, String user, String pass) async {
+    final e = await cloud.login(code, user, pass);
+    if (e != null) return e;
+    await prefs.remove('cache');
+    me = null;
+    business = null;
+    customers = [];
+    readers = [];
+    fuel = [];
+    expenses = [];
+    adminBiz = [];
+    final err = await sync();
+    if (me == null) {
+      await cloud.clear();
+      return err ?? 'net';
+    }
+    return null;
+  }
+
+  Future<void> logout() async {
+    await cloud.clear();
+    me = null;
+    business = null;
+    customers = [];
+    readers = [];
+    fuel = [];
+    expenses = [];
+    adminBiz = [];
+    queue = [];
+    await prefs.remove('cache');
+    await prefs.remove('queue');
+    notifyListeners();
+  }
+
+  // ---------- sync ----------
+  Future<List> _all(String path) async {
+    final out = [];
+    for (var off = 0; off < 100000; off += 1000) {
+      final r = await cloud.get('$path${path.contains('?') ? '&' : '?'}limit=1000&offset=$off');
+      if (!r.ok) throw r.error;
+      final l = r.body as List;
+      out.addAll(l);
+      if (l.length < 1000) break;
+    }
+    return out;
+  }
+
+  Future<String?> sync() async {
+    if (syncing || !cloud.hasSession) return null;
+    syncing = true;
+    notifyListeners();
+    try {
+      if (queue.isNotEmpty) await _flush();
+      final pr = await cloud.get('/rest/v1/profiles?select=*&id=eq.${cloud.uid}');
+      if (pr.status == 0) {
+        offline = true;
+        return 'net';
+      }
+      if (!pr.ok || (pr.body as List).isEmpty) {
+        if (pr.status == 401) await logout();
+        return pr.ok ? 'no_profile' : pr.error;
+      }
+      me = Profile.fromJson((pr.body as List).first);
+      offline = false;
+      if (isAdmin) {
+        final r = await cloud.rpc('admin_list_businesses', {});
+        if (r.ok) adminBiz = [for (final b in r.body as List) Business.fromJson(b)];
+      } else {
+        final br = await cloud.get('/rest/v1/businesses?select=*&id=eq.${me!.ownerId}');
+        if (br.ok && (br.body as List).isNotEmpty) business = Business.fromJson((br.body as List).first);
+        if (business != null && business!.usable) {
+          final st = await cloud.get('/rest/v1/settings?select=*&owner_id=eq.${me!.ownerId}');
+          if (st.ok && (st.body as List).isNotEmpty) settings = Settings.fromJson((st.body as List).first);
+          customers = [for (final c in await _all('/rest/v1/customers?select=*&order=name.asc')) Customer.fromJson(c)];
+          final rs = [for (final r in await _all('/rest/v1/readings?select=*&order=taken_at.desc')) ReadingRec.fromJson(r)];
+          _attach(rs);
+          readers = [for (final p in await _all('/rest/v1/profiles?select=*&role=eq.reader&order=username.asc')) Profile.fromJson(p)];
+          if (isOwner) {
+            fuel = [for (final f in await _all('/rest/v1/fuel_purchases?select=*&order=bought_at.desc')) FuelRec.fromJson(f)];
+            expenses = [for (final f in await _all('/rest/v1/expenses?select=*&order=spent_at.desc')) ExpenseRec.fromJson(f)];
+          }
+          _applyQueue();
+        }
+      }
+      lastSync = DateTime.now();
+      await _saveCache();
+      return null;
+    } catch (e) {
+      offline = true;
+      return e.toString();
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _flush() async {
+    final rest = <Map<String, dynamic>>[];
+    for (final q in queue) {
+      final rd = Map<String, dynamic>.from(q['reading']);
+      final photo = q['photo'] as String?;
+      if (photo != null && rd['photo_path'] != null) {
+        try {
+          final f = File(photo);
+          if (await f.exists()) await cloud.upload(rd['photo_path'], await f.readAsBytes());
+        } catch (_) {}
+      }
+      rd['owner_id'] = me?.ownerId;
+      final r = await cloud.post('/rest/v1/readings?on_conflict=id', rd, merge: true);
+      if (!r.ok && (r.status == 0 || r.status == 401 || r.status == 403 || r.status >= 500)) {
+        rest.add(q); // keep: offline, suspended or server trouble
+      }
+    }
+    queue = rest;
+    await _saveQueue();
+  }
+
+  // ---------- readings ----------
+  Future<String?> saveReading(Customer c, double value, {String? photoFile}) async {
+    final prev = c.lastValue;
+    final price = settings.price;
+    final kwh = (value - prev) < 0 ? 0.0 : value - prev;
+    final total = kwh * price + settings.fee;
+    final id = newId();
+    final path = photoFile == null ? null : '${me!.ownerId}/${c.id}/$id.jpg';
+    final rec = ReadingRec(
+        id: id, customerId: c.id, readerId: me!.id, date: DateTime.now(), value: value,
+        previous: prev, kwh: kwh, price: price, total: total, photoPath: path, pending: true);
+    queue.add({'reading': rec.toJson(), 'photo': photoFile});
+    await _saveQueue();
+    c.readings.insert(0, rec);
+    notifyListeners();
+    await sync();
+    return null;
+  }
+
+  // ---------- owner writes ----------
+  Future<String?> _w(Resp r) async {
+    if (r.ok) return null;
+    if (r.status == 0) return 'net';
+    return r.error;
+  }
+
+  Future<String?> upsertCustomer(Customer c, {bool isNew = false}) async {
+    final body = {...c.toJson(), 'owner_id': me!.ownerId};
+    final r = isNew ? await cloud.post('/rest/v1/customers', body) : await cloud.patch('/rest/v1/customers?id=eq.${c.id}', c.toJson()..remove('id'));
+    final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> deleteCustomer(Customer c) async {
+    final e = await _w(await cloud.delete('/rest/v1/customers?id=eq.${c.id}'));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> pushSettings() async {
+    if (!isOwner) return null;
+    final e = await _w(await cloud.patch('/rest/v1/settings?owner_id=eq.${me!.ownerId}', settings.toJson()));
+    if (e == null) await _saveCache();
+    notifyListeners();
+    return e;
+  }
+
+  Future<String?> saveFuel(FuelRec f, {bool isNew = false}) async {
+    final body = {...f.toJson(), 'owner_id': me!.ownerId, 'created_by': me!.id};
+    final r = isNew ? await cloud.post('/rest/v1/fuel_purchases', body) : await cloud.patch('/rest/v1/fuel_purchases?id=eq.${f.id}', f.toJson()..remove('id'));
+    final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> deleteFuel(FuelRec f) async {
+    final e = await _w(await cloud.delete('/rest/v1/fuel_purchases?id=eq.${f.id}'));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> saveExpense(ExpenseRec f, {bool isNew = false}) async {
+    final body = {...f.toJson(), 'owner_id': me!.ownerId, 'created_by': me!.id};
+    final r = isNew ? await cloud.post('/rest/v1/expenses', body) : await cloud.patch('/rest/v1/expenses?id=eq.${f.id}', f.toJson()..remove('id'));
+    final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> deleteExpense(ExpenseRec f) async {
+    final e = await _w(await cloud.delete('/rest/v1/expenses?id=eq.${f.id}'));
+    if (e == null) await sync();
+    return e;
+  }
+
+  // ---------- team ----------
+  Future<String?> createReader(String u, String p) async {
+    final e = await _w(await cloud.rpc('create_reader', {'p_username': u, 'p_password': p}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> resetPassword(String id, String p) async =>
+      _w(await cloud.rpc('set_user_password', {'p_user': id, 'p_password': p}));
+
+  Future<String?> deleteReader(String id) async {
+    final e = await _w(await cloud.rpc('delete_reader', {'p_user': id}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  // ---------- admin ----------
+  Future<String?> adminCreate(String name, String user, String pass, int days, double? amount) async {
+    final r = await cloud.rpc('admin_create_business',
+        {'p_name': name, 'p_username': user, 'p_password': pass, 'p_days': days, 'p_amount': amount});
+    final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> adminRenew(String id, int days, double? amount, String note) async {
+    final e = await _w(await cloud.rpc('admin_renew', {'p_business': id, 'p_days': days, 'p_amount': amount, 'p_note': note}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> adminStatus(String id, String status) async {
+    final e = await _w(await cloud.rpc('admin_set_status', {'p_business': id, 'p_status': status}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> adminUpdate(String id, String name, String notes, DateTime? exp) async {
+    final e = await _w(await cloud.rpc('admin_update_business',
+        {'p_business': id, 'p_name': name, 'p_notes': notes, 'p_expires': exp?.toUtc().toIso8601String()}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> adminResetPassword(String id, String pass) async =>
+      _w(await cloud.rpc('admin_reset_owner_password', {'p_business': id, 'p_password': pass}));
+
+  Future<List<Renewal>> adminRenewals(String id) async {
+    final r = await cloud.get('/rest/v1/business_renewals?select=*&business_id=eq.$id&order=created_at.desc');
+    return r.ok ? [for (final x in r.body as List) Renewal.fromJson(x)] : [];
+  }
+}

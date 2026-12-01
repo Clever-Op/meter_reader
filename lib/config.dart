@@ -1,0 +1,3 @@
+const supabaseUrl = 'https://lsymuuheirpfvycxhtyw.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxzeW11dWhlaXJwZnZ5Y3hodHl3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODY0MDUsImV4cCI6MjExMTU2MjQwNX0.VU49VxPF06T0w_NyddvC6acPKjJtRgfQuD8six0nJs4';
+const adminCode = 'ADMIN';

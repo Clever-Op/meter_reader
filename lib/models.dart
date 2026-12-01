@@ -1,0 +1,146 @@
+import 'dart:math';
+
+String newId() {
+  final r = Random.secure();
+  String h(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+  return '${h(8)}-${h(4)}-4${h(3)}-${'89ab'[r.nextInt(4)]}${h(3)}-${h(12)}';
+}
+
+double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse('$v') ?? 0);
+DateTime _t(dynamic v) => v == null ? DateTime.now() : DateTime.parse('$v').toLocal();
+String ymd(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+class Profile {
+  final String id, username, role, ownerId;
+  Profile(this.id, this.username, this.role, this.ownerId);
+  factory Profile.fromJson(Map j) => Profile(j['id'], j['username'] ?? '', j['role'] ?? 'reader', j['owner_id'] ?? j['id']);
+  Map<String, dynamic> toJson() => {'id': id, 'username': username, 'role': role, 'owner_id': ownerId};
+}
+
+class Business {
+  final String id, code, name, status, notes;
+  final DateTime? expiresAt;
+  final DateTime? createdAt;
+  // admin list extras
+  final String ownerUsername;
+  final int customers, readers, readings30d;
+  final double paidTotal;
+  final DateTime? lastReading;
+  Business(this.id, this.code, this.name, this.status, this.notes, this.expiresAt, this.createdAt,
+      {this.ownerUsername = '', this.customers = 0, this.readers = 0, this.readings30d = 0, this.paidTotal = 0, this.lastReading});
+  factory Business.fromJson(Map j) => Business(
+      j['id'], j['code'] ?? '', j['name'] ?? '', j['status'] ?? 'active', j['notes'] ?? '',
+      j['expires_at'] == null ? null : _t(j['expires_at']),
+      j['created_at'] == null ? null : _t(j['created_at']),
+      ownerUsername: j['owner_username'] ?? '',
+      customers: (j['customers'] ?? 0) as int,
+      readers: (j['readers'] ?? 0) as int,
+      readings30d: (j['readings_30d'] ?? 0) as int,
+      paidTotal: _d(j['paid_total']),
+      lastReading: j['last_reading'] == null ? null : _t(j['last_reading']));
+  Map<String, dynamic> toJson() => {
+        'id': id, 'code': code, 'name': name, 'status': status, 'notes': notes,
+        'expires_at': expiresAt?.toUtc().toIso8601String(),
+        'created_at': createdAt?.toUtc().toIso8601String(),
+      };
+  bool get expired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
+  bool get usable => status == 'active' && !expired;
+  int? get daysLeft => expiresAt?.difference(DateTime.now()).inDays;
+}
+
+class Settings {
+  double price, fee;
+  bool usd;
+  int decimals;
+  String billLang;
+  String? tplAr, tplEn;
+  Settings({this.price = 0.35, this.fee = 0, this.usd = true, this.decimals = 0, this.billLang = 'ar', this.tplAr, this.tplEn});
+  factory Settings.fromJson(Map j) => Settings(
+      price: _d(j['price']), fee: _d(j['fee']), usd: j['usd'] ?? true,
+      decimals: (j['decimals'] ?? 0) as int, billLang: j['bill_lang'] ?? 'ar',
+      tplAr: j['tpl_ar'], tplEn: j['tpl_en']);
+  Map<String, dynamic> toJson() => {
+        'price': price, 'fee': fee, 'usd': usd, 'decimals': decimals,
+        'bill_lang': billLang, 'tpl_ar': tplAr, 'tpl_en': tplEn,
+      };
+}
+
+class ReadingRec {
+  final String id;
+  final String customerId;
+  final String? readerId;
+  final DateTime date;
+  final double value, previous, kwh, price, total;
+  final String? photoPath;
+  bool pending;
+  ReadingRec({required this.id, required this.customerId, this.readerId, required this.date, required this.value,
+      required this.previous, required this.kwh, required this.price, required this.total, this.photoPath, this.pending = false});
+  factory ReadingRec.fromJson(Map j) => ReadingRec(
+      id: j['id'], customerId: j['customer_id'], readerId: j['reader_id'], date: _t(j['taken_at']),
+      value: _d(j['value']), previous: _d(j['previous']), kwh: _d(j['kwh']), price: _d(j['price']),
+      total: _d(j['total']), photoPath: j['photo_path']);
+  Map<String, dynamic> toJson() => {
+        'id': id, 'customer_id': customerId, 'reader_id': readerId,
+        'taken_at': date.toUtc().toIso8601String(), 'value': value, 'previous': previous,
+        'kwh': kwh, 'price': price, 'total': total, 'photo_path': photoPath,
+      };
+}
+
+class Customer {
+  final String id;
+  String name, meterNo, phone;
+  double startReading;
+  String? assignedTo;
+  List<ReadingRec> readings = [];
+  Customer({required this.id, required this.name, this.meterNo = '', this.phone = '', this.startReading = 0, this.assignedTo});
+  factory Customer.fromJson(Map j) => Customer(
+      id: j['id'], name: j['name'] ?? '', meterNo: j['meter_no'] ?? '', phone: j['phone'] ?? '',
+      startReading: _d(j['start_reading']), assignedTo: j['assigned_to']);
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'meter_no': meterNo, 'phone': phone,
+        'start_reading': startReading, 'assigned_to': assignedTo,
+      };
+  ReadingRec? get last => readings.isEmpty ? null : readings.first; // sorted newest first
+  double get lastValue => last?.value ?? startReading;
+}
+
+class FuelRec {
+  final String id;
+  DateTime date;
+  double liters, pricePerLiter;
+  String supplier, note;
+  FuelRec({required this.id, required this.date, required this.liters, required this.pricePerLiter, this.supplier = '', this.note = ''});
+  double get cost => liters * pricePerLiter;
+  factory FuelRec.fromJson(Map j) => FuelRec(
+      id: j['id'], date: DateTime.parse(j['bought_at']), liters: _d(j['liters']),
+      pricePerLiter: _d(j['price_per_liter']), supplier: j['supplier'] ?? '', note: j['note'] ?? '');
+  Map<String, dynamic> toJson() => {
+        'id': id, 'bought_at': ymd(date), 'liters': liters, 'price_per_liter': pricePerLiter,
+        'supplier': supplier, 'note': note,
+      };
+}
+
+class ExpenseRec {
+  final String id;
+  DateTime date;
+  String category, note;
+  double amount;
+  ExpenseRec({required this.id, required this.date, required this.category, required this.amount, this.note = ''});
+  factory ExpenseRec.fromJson(Map j) => ExpenseRec(
+      id: j['id'], date: DateTime.parse(j['spent_at']), category: j['category'] ?? 'other',
+      amount: _d(j['amount']), note: j['note'] ?? '');
+  Map<String, dynamic> toJson() => {
+        'id': id, 'spent_at': ymd(date), 'category': category, 'amount': amount, 'note': note,
+      };
+}
+
+class Renewal {
+  final int days;
+  final double? amount;
+  final String note;
+  final DateTime at;
+  Renewal(this.days, this.amount, this.note, this.at);
+  factory Renewal.fromJson(Map j) =>
+      Renewal(j['days'], j['amount'] == null ? null : _d(j['amount']), j['note'] ?? '', _t(j['created_at']));
+}
