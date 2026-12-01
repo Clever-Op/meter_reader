@@ -75,7 +75,7 @@ class _LoginState extends State<LoginScreen> {
                     const SizedBox(height: 4),
                     Text(t('login_sub'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 15)),
                     const SizedBox(height: 28),
-                    Fld(code, t('biz_id'), latin: true, hint: 'MR-0001'),
+                    Fld(code, t('biz_id'), latin: true, hint: 'owner'),
                     Fld(user, t('username'), latin: true),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
