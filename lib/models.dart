@@ -87,19 +87,20 @@ class ReadingRec {
   final String customerId;
   final String? readerId;
   final DateTime date;
-  final double value, previous, kwh, price, total, ampCharge;
+  final double value, previous, kwh, price, total, ampCharge, discount;
+  final String discountNote;
   final String? photoPath;
   bool pending;
   ReadingRec({required this.id, required this.customerId, this.readerId, required this.date, required this.value,
-      required this.previous, required this.kwh, required this.price, required this.total, this.ampCharge = 0, this.photoPath, this.pending = false});
+      required this.previous, required this.kwh, required this.price, required this.total, this.ampCharge = 0, this.discount = 0, this.discountNote = '', this.photoPath, this.pending = false});
   factory ReadingRec.fromJson(Map j) => ReadingRec(
       id: j['id'], customerId: j['customer_id'], readerId: j['reader_id'], date: _t(j['taken_at']),
       value: _d(j['value']), previous: _d(j['previous']), kwh: _d(j['kwh']), price: _d(j['price']),
-      total: _d(j['total']), ampCharge: _d(j['amp_charge']), photoPath: j['photo_path']);
+      total: _d(j['total']), ampCharge: _d(j['amp_charge']), discount: _d(j['discount']), discountNote: j['discount_note'] ?? '', photoPath: j['photo_path']);
   Map<String, dynamic> toJson() => {
         'id': id, 'customer_id': customerId, 'reader_id': readerId,
         'taken_at': date.toUtc().toIso8601String(), 'value': value, 'previous': previous,
-        'kwh': kwh, 'price': price, 'total': total, 'amp_charge': ampCharge, 'photo_path': photoPath,
+        'kwh': kwh, 'price': price, 'total': total, 'amp_charge': ampCharge, 'discount': discount, 'discount_note': discountNote, 'photo_path': photoPath,
       };
 }
 
@@ -107,14 +108,21 @@ class Customer {
   final String id;
   String name, meterNo, phone;
   double startReading, amps, openingBalance;
-  String? assignedTo;
+  String? assignedTo, boxId;
+  String subType = 'metered'; // metered | flat
+  double flatAmount = 0;
+  bool get flat => subType == 'flat';
   List<ReadingRec> readings = [];
   List<Payment> payments = [];
   Customer({required this.id, required this.name, this.meterNo = '', this.phone = '', this.startReading = 0, this.assignedTo, this.amps = 0, this.openingBalance = 0});
   factory Customer.fromJson(Map j) => Customer(
       id: j['id'], name: j['name'] ?? '', meterNo: j['meter_no'] ?? '', phone: j['phone'] ?? '',
-      startReading: _d(j['start_reading']), assignedTo: j['assigned_to'], amps: _d(j['amps']), openingBalance: _d(j['opening_balance']));
+      startReading: _d(j['start_reading']), assignedTo: j['assigned_to'], amps: _d(j['amps']), openingBalance: _d(j['opening_balance']))
+    ..boxId = j['box_id']
+    ..subType = j['sub_type'] ?? 'metered'
+    ..flatAmount = _d(j['flat_amount']);
   Map<String, dynamic> toJson() => {
+        'box_id': boxId, 'sub_type': subType, 'flat_amount': flatAmount,
         'id': id, 'name': name, 'meter_no': meterNo, 'phone': phone,
         'start_reading': startReading, 'assigned_to': assignedTo, 'amps': amps, 'opening_balance': openingBalance,
       };
@@ -189,4 +197,12 @@ class Closing {
   Closing(this.month, this.summary, this.at);
   factory Closing.fromJson(Map j) => Closing(j['month'], Map<String, dynamic>.from(j['summary'] ?? {}), _t(j['closed_at']));
   Map<String, dynamic> toJson() => {'month': month, 'summary': summary, 'closed_at': at.toUtc().toIso8601String()};
+}
+
+class BoxRec {
+  final String id;
+  String number, area, details;
+  BoxRec({required this.id, required this.number, this.area = '', this.details = ''});
+  factory BoxRec.fromJson(Map j) => BoxRec(id: j['id'], number: j['number'] ?? '', area: j['area'] ?? '', details: j['details'] ?? '');
+  Map<String, dynamic> toJson() => {'id': id, 'number': number, 'area': area, 'details': details};
 }

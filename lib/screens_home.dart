@@ -11,6 +11,7 @@ import 'screens_costs.dart';
 import 'screens_pay.dart';
 import 'screens_tools.dart';
 import 'screens_settings.dart';
+import 'screens_boxes.dart';
 import 'ui.dart';
 
 class HomeShell extends StatefulWidget {
@@ -64,6 +65,10 @@ class CustomersTab extends StatelessWidget {
             },
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
               _hero(context, b),
+              if (S.isOwner || S.boxes.isNotEmpty)
+                Panel(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoxesScreen())),
+                    child: Row(children: [Icon(ic('zap'), color: kTeal), const SizedBox(width: 12), Expanded(child: Text(t('boxes'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Text('${S.boxes.length}', style: const TextStyle(color: kMuted, fontWeight: FontWeight.w700)), const SizedBox(width: 6), Icon(ic('chev'), size: 18, color: kMuted)])),
               if (S.isOwner) _alerts(),
               if (S.offline) _banner(ic('cloud'), t('offline'), kWarn),
               if (S.queue.isNotEmpty) _banner(ic('clock'), '${S.queue.length} ${t('pending')}', kWarn),
@@ -342,6 +347,7 @@ class _ReadingState extends State<ReadingScreen> {
   String? photo;
   List<Cand> cands = [];
   bool busy = false, ocrDone = false;
+  final List<Disc> ds = [];
 
   Future<void> pick(ImageSource s) async {
     try {
@@ -374,18 +380,20 @@ class _ReadingState extends State<ReadingScreen> {
 
   String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
-  double? get val => parseNum(ctl.text);
+  double? get val => c.flat ? c.lastValue : parseNum(ctl.text);
 
   @override
   Widget build(BuildContext context) {
     final v = val;
-    final bill = v == null ? null : computeBill(c.lastValue, v, S.settings.price, S.settings.fee, amps: c.amps, ampPrice: S.settings.ampPrice);
+    final bill = v == null ? null : (c.flat ? Bill(0, c.flatAmount, 0, c.flatAmount) : computeBill(c.lastValue, v, S.settings.price, S.settings.fee, amps: c.amps, ampPrice: S.settings.ampPrice));
+    final net = bill == null ? null : applyDiscounts(bill.total, ds);
     final low = v != null && v < c.lastValue;
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(title: Text(c.name)),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+          if (!c.flat) ...[
           if (photo != null)
             ClipRRect(
                 borderRadius: BorderRadius.circular(14),
@@ -413,25 +421,52 @@ class _ReadingState extends State<ReadingScreen> {
           ],
           const SizedBox(height: 14),
           Fld(ctl, t('reading'), num: true, onChanged: (_) => setState(() {})),
+          ],
+          if (c.flat) Panel(child: Row(children: [Icon(ic('receipt'), color: kTeal), const SizedBox(width: 10), Expanded(child: Text(t('flat_sub'), style: const TextStyle(fontWeight: FontWeight.w700)))])),
           Panel(
               child: Column(children: [
-            Kv(t('previous'), fmtNum(c.lastValue, dec: S.settings.decimals)),
+            if (!c.flat) Kv(t('previous'), fmtNum(c.lastValue, dec: S.settings.decimals)),
             if (bill != null) ...[
-              Kv('kWh', fmtNum(bill.kwh, dec: S.settings.decimals)),
-              Kv(t('price_kwh'), mny(S.settings.price)),
+              if (!c.flat) Kv('kWh', fmtNum(bill.kwh, dec: S.settings.decimals)),
+              if (!c.flat) Kv(t('price_kwh'), mny(S.settings.price)),
+              if (ds.any((d) => d.v > 0)) Kv(t('discount'), '-${mny(bill.total - net!)}'),
               const Divider(),
-              Kv(t('total'), mny(bill.total), bold: true, color: kTeal),
+              Kv(t('total'), mny(net!), bold: true, color: kTeal),
               if (isAbnormal(bill.kwh, [for (final r in c.readings.take(6)) r.kwh]))
                 Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [Icon(ic('alert'), size: 18, color: kWarn), const SizedBox(width: 8), Expanded(child: Text('${t('abnormal')}: ${t('abnormal_q')}', style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700, fontSize: 13.5)))])),
             ],
           ])),
+          if (S.isOwner) ...[
+            secTitle(t('discounts')),
+            for (var i = 0; i < ds.length; i++)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        segments: const [ButtonSegment(value: false, label: Text(r'$')), ButtonSegment(value: true, label: Text('%'))],
+                        selected: {ds[i].pct},
+                        onSelectionChanged: (s) => setState(() => ds[i].pct = s.first)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: TextFormField(
+                            initialValue: ds[i].v == 0 ? '' : ds[i].v.toString(),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: t('discount')),
+                            onChanged: (x) => setState(() => ds[i].v = parseNum(x) ?? 0))),
+                    IconButton(icon: Icon(ic('trash'), size: 18, color: kBad), onPressed: () => setState(() => ds.removeAt(i))),
+                  ])),
+            Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: () => setState(() => ds.add(Disc(true, 0))), icon: Icon(ic('plus'), size: 18), label: Text(t('add_discount')))),
+            Text(t('discount_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+            const SizedBox(height: 10),
+          ],
           if (low) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(t('lower_warn'), style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700))),
           FilledButton(
               onPressed: v == null || busy
                   ? null
                   : () async {
                       if (low && !await confirm(context, t('lower_confirm'), ok: t('save'))) return;
-                      await S.saveReading(c, v, photoFile: photo);
+                      await S.saveReading(c, v, photoFile: photo, discounts: ds);
                       if (!context.mounted) return;
                       final r = c.readings.first;
                       Navigator.pop(context);
@@ -459,12 +494,16 @@ class _CustomerFormState extends State<CustomerForm> {
   late final start = TextEditingController(text: widget.c == null ? '' : '${widget.c!.startReading}');
   late final amps = TextEditingController(text: widget.c == null || widget.c!.amps == 0 ? '' : '${widget.c!.amps}');
   late final opening = TextEditingController(text: widget.c == null || widget.c!.openingBalance == 0 ? '' : '${widget.c!.openingBalance}');
-  String? assigned;
+  String? assigned, boxId;
+  String subType = 'metered';
+  late final flatAmt = TextEditingController(text: widget.c == null || widget.c!.flatAmount == 0 ? '' : '${widget.c!.flatAmount}');
   bool busy = false;
 
   @override
   void initState() {
     super.initState();
+    boxId = widget.c?.boxId;
+    subType = widget.c?.subType ?? 'metered';
     assigned = widget.c?.assignedTo ?? S.readers.firstOrNull?.id ?? S.me?.id;
   }
 
@@ -483,6 +522,9 @@ class _CustomerFormState extends State<CustomerForm> {
     c.assignedTo = assigned;
     c.amps = parseNum(amps.text) ?? 0;
     c.openingBalance = parseNum(opening.text) ?? 0;
+    c.boxId = boxId;
+    c.subType = subType;
+    c.flatAmount = parseNum(flatAmt.text) ?? 0;
     final e = await S.upsertCustomer(c, isNew: isNew);
     if (!mounted) return;
     setState(() => busy = false);
@@ -518,8 +560,22 @@ class _CustomerFormState extends State<CustomerForm> {
           Fld(name, t('name')),
           Fld(meter, t('meter'), latin: true),
           Fld(phone, t('phone_wa'), latin: true, hint: '03 123 456'),
-          Fld(start, t('start_reading'), num: true),
-          Fld(amps, t('amps'), num: true),
+          secTitle(t('sub_type')),
+          SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [ButtonSegment(value: 'metered', label: Text(t('sub_metered'))), ButtonSegment(value: 'flat', label: Text(t('sub_flat')))],
+              selected: {subType},
+              onSelectionChanged: (s) => setState(() => subType = s.first)),
+          const SizedBox(height: 12),
+          if (subType == 'flat') Fld(flatAmt, t('flat_amount'), num: true),
+          if (subType == 'metered') ...[Fld(start, t('start_reading'), num: true), Fld(amps, t('amps'), num: true)],
+          DropdownButtonFormField<String?>(
+            initialValue: S.boxes.any((b) => b.id == boxId) ? boxId : null,
+            decoration: InputDecoration(labelText: t('box')),
+            items: [DropdownMenuItem<String?>(value: null, child: Text(t('no_box'))), for (final b in S.boxes) DropdownMenuItem<String?>(value: b.id, child: Text('${b.number}${b.area.isEmpty ? '' : ' · ${b.area}'}'))],
+            onChanged: (v) => setState(() => boxId = v),
+          ),
+          const SizedBox(height: 8),
           Fld(opening, t('opening_balance'), num: true),
           DropdownButtonFormField<String>(
             initialValue: people.any((p) => p.id == assigned) ? assigned : null,

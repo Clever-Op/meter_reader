@@ -27,6 +27,7 @@ class Store extends ChangeNotifier {
   List<ExpenseRec> expenses = [];
   List<Payment> payments = [];
   List<Closing> closings = [];
+  List<BoxRec> boxes = [];
   List<Business> adminBiz = [];
   List<Map<String, dynamic>> queue = [];
   bool syncing = false, offline = false;
@@ -67,6 +68,7 @@ class Store extends ChangeNotifier {
         customers = [for (final p in j['customers'] ?? []) Customer.fromJson(p)];
         payments = [for (final p in j['payments'] ?? []) Payment.fromJson(p)];
         closings = [for (final p in j['closings'] ?? []) Closing.fromJson(p)];
+        boxes = [for (final p in j['boxes'] ?? []) BoxRec.fromJson(p)];
         final rs = [for (final p in j['readings'] ?? []) ReadingRec.fromJson(p)];
         _attach(rs);
       }
@@ -288,6 +290,7 @@ class Store extends ChangeNotifier {
           'expenses': [for (final f in expenses) f.toJson()],
           'payments': [for (final f in payments) f.toJson()],
           'closings': [for (final f in closings) f.toJson()],
+          'boxes': [for (final f in boxes) f.toJson()],
           'customers': [for (final c in customers) c.toJson()],
           'readings': rs,
         }));
@@ -392,6 +395,7 @@ class Store extends ChangeNotifier {
         if (business != null && business!.usable) {
           final st = await cloud.get('/rest/v1/settings?select=*&owner_id=eq.${me!.ownerId}');
           if (st.ok && (st.body as List).isNotEmpty) settings = Settings.fromJson((st.body as List).first);
+          boxes = [for (final c in await _all('/rest/v1/boxes?select=*&order=number.asc')) BoxRec.fromJson(c)];
           customers = [for (final c in await _all('/rest/v1/customers?select=*&order=name.asc')) Customer.fromJson(c)];
           final rs = [for (final r in await _all('/rest/v1/readings?select=*&order=taken_at.desc')) ReadingRec.fromJson(r)];
           _attach(rs);
@@ -442,17 +446,19 @@ class Store extends ChangeNotifier {
   }
 
   // ---------- readings ----------
-  Future<String?> saveReading(Customer c, double value, {String? photoFile}) async {
-    final prev = c.lastValue;
-    final price = settings.price;
-    final kwh = (value - prev) < 0 ? 0.0 : value - prev;
-    final amp = c.amps * settings.ampPrice;
-    final total = kwh * price + amp + settings.fee;
+  Future<String?> saveReading(Customer c, double value, {String? photoFile, List<Disc> discounts = const []}) async {
+    final prev = c.flat ? c.lastValue : c.lastValue;
+    final price = c.flat ? 0.0 : settings.price;
+    final kwh = c.flat || (value - prev) < 0 ? 0.0 : value - prev;
+    final amp = c.flat ? 0.0 : c.amps * settings.ampPrice;
+    final sub = c.flat ? c.flatAmount : kwh * price + amp + settings.fee;
+    final total = applyDiscounts(sub, discounts);
+    final dnote = [for (final d in discounts) if (d.v > 0) d.label].join(' + ');
     final id = newId();
     final path = photoFile == null ? null : '${me!.ownerId}/${c.id}/$id.jpg';
     final rec = ReadingRec(
         id: id, customerId: c.id, readerId: me!.id, date: DateTime.now(), value: value,
-        previous: prev, kwh: kwh, price: price, total: total, ampCharge: amp, photoPath: path, pending: true);
+        previous: prev, kwh: kwh, price: price, total: total, ampCharge: amp, discount: sub - total, discountNote: dnote, photoPath: path, pending: true);
     queue.add({'reading': rec.toJson(), 'photo': photoFile});
     await _saveQueue();
     c.readings.insert(0, rec);
@@ -472,6 +478,20 @@ class Store extends ChangeNotifier {
     final body = {...c.toJson(), 'owner_id': me!.ownerId};
     final r = isNew ? await cloud.post('/rest/v1/customers', body) : await cloud.patch('/rest/v1/customers?id=eq.${c.id}', c.toJson()..remove('id'));
     final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> upsertBox(BoxRec b, {bool isNew = false}) async {
+    final body = {...b.toJson(), 'owner_id': me!.ownerId};
+    final r = isNew ? await cloud.post('/rest/v1/boxes', body) : await cloud.patch('/rest/v1/boxes?id=eq.${b.id}', b.toJson()..remove('id'));
+    final e = await _w(r);
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> deleteBox(BoxRec b) async {
+    final e = await _w(await cloud.delete('/rest/v1/boxes?id=eq.${b.id}'));
     if (e == null) await sync();
     return e;
   }

@@ -295,3 +295,22 @@ List<Map<String, String>> csvToCustomers(List<List<String>> rows) {
         {for (final k in keys.keys) k: (idx[k] != null && idx[k]! < r.length) ? r[idx[k]!] : ''}
   ];
 }
+
+/// One discount step: a fixed amount or a percent of what is left.
+class Disc {
+  Disc(this.pct, this.v);
+  bool pct;
+  double v;
+  String get label => pct ? '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v}%' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
+}
+
+/// Apply discounts one after the other ("discount on discount"). Never below 0.
+double applyDiscounts(double subtotal, List<Disc> ds) {
+  var x = subtotal;
+  for (final d in ds) {
+    if (d.v <= 0) continue;
+    x = d.pct ? x * (1 - d.v.clamp(0, 100) / 100) : x - d.v;
+    if (x < 0) x = 0;
+  }
+  return x;
+}

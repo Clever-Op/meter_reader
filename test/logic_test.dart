@@ -3,6 +3,7 @@ import 'package:meterreader/logic.dart';
 import 'package:meterreader/models.dart';
 
 void main() {
+  discountTests();
   test('template fills known keys and keeps unknown', () {
     expect(fillTemplate('Hi {name} {x}', {'name': 'Ali'}), 'Hi Ali {x}');
   });
@@ -104,6 +105,20 @@ void main() {
       final t = toCsv([['a', 'b,c'], ['x"y', 1]]);
       expect(parseCsv(t)[1][0], 'x"y');
       expect(parseCsv(t)[0][1], 'b,c');
+    });
+  });
+}
+
+void discountTests() {
+  group('discounts', () {
+    test('fixed then percent', () {
+      expect(applyDiscounts(100, [Disc(false, 10), Disc(true, 10)]), closeTo(81, 1e-9));
+    });
+    test('percent then fixed', () {
+      expect(applyDiscounts(100, [Disc(true, 10), Disc(false, 10)]), closeTo(80, 1e-9));
+    });
+    test('never below zero', () {
+      expect(applyDiscounts(5, [Disc(false, 50)]), 0);
     });
   });
 }

@@ -68,7 +68,7 @@ class InvoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dec = S.settings.decimals;
-    final fee = r.total - r.kwh * r.price - r.ampCharge;
+    final fee = r.total + r.discount - r.kwh * r.price - r.ampCharge;
     final bal = c.balance;
     Widget row(String k, String v, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -111,6 +111,7 @@ class InvoiceCard extends StatelessWidget {
               row(ta('price_kwh'), mnyBase(r.price)),
               if (r.ampCharge > 0) row(ta('amps'), mnyBase(r.ampCharge)),
               if (fee > 0.0001) row(ta('fee'), mnyBase(fee)),
+              if (r.discount > 0.0001) row('${ta('discount')}${r.discountNote.isEmpty ? '' : ' (${r.discountNote})'}', '-${mnyBase(r.discount)}'),
               const Divider(height: 22),
               row(ta('total'), mnyBase(r.total), bold: true),
               if (mnyAlt(r.total).isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: Text(mnyAlt(r.total), style: const TextStyle(color: kMuted, fontSize: 13))),
