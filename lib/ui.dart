@@ -69,7 +69,7 @@ String errText(String? e) {
   if (e == 'bad_login') return t('e_login');
   final m = {
     'username taken': 'e_taken', 'invalid username': 'e_username', 'password too short': 'e_pass',
-    'business suspended': 'e_suspended', 'is closed': 'e_closed', 'not your user': 'e_generic',
+    'business suspended': 'e_suspended', 'is closed': 'e_closed', 'customer limit': 'e_limit', 'not your user': 'e_generic',
   };
   for (final k in m.keys) {
     if (e.contains(k)) return t(m[k]!);

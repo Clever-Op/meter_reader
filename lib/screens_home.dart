@@ -64,6 +64,7 @@ class CustomersTab extends StatelessWidget {
             },
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
               _hero(context, b),
+              if (S.isOwner) _alerts(),
               if (S.offline) _banner(ic('cloud'), t('offline'), kWarn),
               if (S.queue.isNotEmpty) _banner(ic('clock'), '${S.queue.length} ${t('pending')}', kWarn),
               if (S.isOwner && left != null && left <= 5)
@@ -76,6 +77,25 @@ class CustomersTab extends StatelessWidget {
           );
         },
       );
+
+  Widget _alerts() {
+    final out = <Widget>[];
+    for (final (icon, code, sev) in S.alerts) {
+      final parts = code.split(':');
+      final v = parts.length > 1 ? parts[1] : '';
+      final msg = switch (parts[0]) {
+        'trial_over' => t('al_trial_over'),
+        'trial_left' => '${t('al_trial_left')} $v ${t('days')}',
+        'limit' => '${t('al_limit')} $v',
+        'diesel_low' => '${t('al_diesel')} ≈ $v L',
+        'abn' => '${t('al_abn')} $v',
+        'late' => '${t('al_late')} $v',
+        _ => code,
+      };
+      out.add(_banner(ic(icon), msg, sev == 2 ? kBad : kWarn));
+    }
+    return Column(children: out);
+  }
 
   Widget _hero(BuildContext context, Business? b) {
     final now = DateTime.now();

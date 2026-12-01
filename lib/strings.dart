@@ -51,6 +51,9 @@ const Map<String, Map<String, String>> strings = {
     'month_close': 'إقفال الشهر', 'month_close_hint': 'بعد الإقفال بتتثبّت أرقام الشهر وما بتنعدّل القراءات ولا بتنحذف الدفعات. فيك تعيد فتح الشهر.', 'close_month': 'إقفال الشهر', 'close': 'إقفال', 'reopen': 'إعادة فتح', 'closed': 'مقفل', 'open': 'مفتوح', 'open_now': 'الشهر الحالي',
     'close_q': 'بدك تقفل هالشهر؟', 'reopen_q': 'بدك تعيد فتح هالشهر؟', 'e_closed': 'هالشهر مقفل. أعد فتحه إذا بدك تعدّل.', 'a_month': 'شهر', 'a_close': 'إقفال', 'a_reopen': 'إعادة فتح',
     'demo_notice': 'حساب تجريبي: ما رح يفتح واتساب لأرقام وهمية. اختار أي شخص بنفسك من قائمة المشاركة.',
+    'plan': 'الخطة', 'plan_trial': 'تجربة', 'plan_starter': 'مبتدئ', 'plan_standard': 'عادي', 'plan_pro': 'احترافي', 'plan_unlimited': 'بلا حدود', 'max_customers': 'أقصى عدد زباين', 'no_limit': 'بلا حد', 'trial_days': 'أيام التجربة', 'trial_ends': 'نهاية التجربة',
+    'al_trial_over': 'انتهت الفترة التجريبية', 'al_trial_left': 'الفترة التجريبية بتنتهي بعد', 'al_limit': 'قربت تتوصل لحد الزباين في خطتك:', 'al_diesel': 'المازوت المقدّر بالخزان قليل', 'al_abn': 'قراءات باستهلاك غير عادي:', 'al_late': 'زباين متأخرين بالدفع بشكل كبير:',
+    'tank': 'خزان المازوت', 'tank_opening': 'مخزون المازوت الحالي (ليتر)', 'tank_alert': 'نبّهني لما يصير أقل من (ليتر)', 'tank_hint': 'التقدير = المخزون الأولي + مشتريات المازوت - (الكيلوواط المباع ÷ كيلوواط لكل ليتر). هو تقدير مش قياس فعلي.', 'e_limit': 'وصلت للحد الأقصى للزباين بخطتك',
     'abnormal': 'استهلاك غير عادي', 'abnormal_q': 'الاستهلاك أعلى أو أقل بكثير من المعتاد. تأكد من القراءة.', 'tpl_hint2': ' {balance}',
   },
   'en': {
@@ -105,6 +108,9 @@ const Map<String, Map<String, String>> strings = {
     'month_close': 'Month close', 'month_close_hint': 'After closing, the month is frozen: readings cannot be edited and payments cannot be deleted. You can reopen a month.', 'close_month': 'Close month', 'close': 'Close', 'reopen': 'Reopen', 'closed': 'Closed', 'open': 'Open', 'open_now': 'Current month',
     'close_q': 'Close this month?', 'reopen_q': 'Reopen this month?', 'e_closed': 'This month is closed. Reopen it to make changes.', 'a_month': 'Month', 'a_close': 'Closed', 'a_reopen': 'Reopened',
     'demo_notice': 'Demo account: WhatsApp is not opened for fake numbers. Pick any recipient yourself in the share sheet.',
+    'plan': 'Plan', 'plan_trial': 'Trial', 'plan_starter': 'Starter', 'plan_standard': 'Standard', 'plan_pro': 'Pro', 'plan_unlimited': 'Unlimited', 'max_customers': 'Max customers', 'no_limit': 'No limit', 'trial_days': 'Trial days', 'trial_ends': 'Trial ends',
+    'al_trial_over': 'The trial period has ended', 'al_trial_left': 'Trial ends in', 'al_limit': 'Close to the customer limit of your plan:', 'al_diesel': 'Estimated diesel in the tank is low', 'al_abn': 'Readings with unusual usage:', 'al_late': 'Customers far behind on payment:',
+    'tank': 'Diesel tank', 'tank_opening': 'Current diesel stock (liters)', 'tank_alert': 'Alert me below (liters)', 'tank_hint': 'Estimate = opening stock + diesel bought - (kWh sold / kWh per liter). An estimate, not a measurement.', 'e_limit': 'You reached the customer limit of your plan',
     'abnormal': 'Unusual usage', 'abnormal_q': 'Usage is far above or below normal. Check the reading.', 'tpl_hint2': ' {balance}',
   },
 };

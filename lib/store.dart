@@ -128,6 +128,37 @@ class Store extends ChangeNotifier {
     return e;
   }
 
+  /// Estimated diesel in the tank: opening stock + bought - kWh sold / (kWh per liter).
+  double get dieselLeft {
+    final bought = fuel.fold(0.0, (a, f) => a + f.liters);
+    final kwh = customers.fold(0.0, (a, c) => a + c.readings.fold(0.0, (x, r) => x + r.kwh));
+    return settings.tankOpening + bought - (settings.kwhPerLiter > 0 ? kwh / settings.kwhPerLiter : 0);
+  }
+
+  /// Short alert lines for the owner dashboard: (icon key, text, severity 0 info / 1 warn / 2 bad).
+  List<(String, String, int)> get alerts {
+    final out = <(String, String, int)>[];
+    final b = business;
+    if (b != null) {
+      if (b.plan == 'trial' && b.trialEnds != null) {
+        final d = b.trialEnds!.difference(DateTime.now()).inDays;
+        out.add(('clock', d < 0 ? 'trial_over' : 'trial_left:$d', d <= 3 ? 2 : 1));
+      }
+      if (b.maxCustomers != null && customers.length >= b.maxCustomers! * 0.9) {
+        out.add(('users', 'limit:${customers.length}/${b.maxCustomers}', customers.length >= b.maxCustomers! ? 2 : 1));
+      }
+    }
+    if (fuel.isNotEmpty || settings.tankOpening > 0) {
+      final left = dieselLeft;
+      if (left < settings.tankAlert) out.add(('fuel', 'diesel_low:${left < 0 ? 0 : left.round()}', left < settings.tankAlert / 2 ? 2 : 1));
+    }
+    final abn = customers.where((c) => c.readings.isNotEmpty && isAbnormal(c.readings.first.kwh, [for (final r in c.readings.skip(1).take(6)) r.kwh]) && DateTime.now().difference(c.readings.first.date).inDays < 35).length;
+    if (abn > 0) out.add(('alert', 'abn:$abn', 1));
+    final late = customers.where((c) => c.balance > c.readings.fold(0.0, (a, r) => a > r.total ? a : r.total) * 1.5 && c.balance > 0.005).length;
+    if (late > 0) out.add(('wallet', 'late:$late', 1));
+    return out;
+  }
+
   static String ym(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
   bool isClosed(DateTime d) => closings.any((c) => c.month == ym(d));
 
@@ -341,7 +372,20 @@ class Store extends ChangeNotifier {
       offline = false;
       if (isAdmin) {
         final r = await cloud.rpc('admin_list_businesses', {});
-        if (r.ok) adminBiz = [for (final b in r.body as List) Business.fromJson(b)];
+        if (r.ok) {
+          adminBiz = [for (final b in r.body as List) Business.fromJson(b)];
+          final pl = await cloud.get('/rest/v1/businesses?select=id,plan,max_customers,trial_ends');
+          if (pl.ok) {
+            final m = {for (final x in pl.body as List) x['id']: x};
+            for (final b in adminBiz) {
+              final x = m[b.id];
+              if (x == null) continue;
+              b.plan = x['plan'] ?? 'standard';
+              b.maxCustomers = x['max_customers'] as int?;
+              b.trialEnds = x['trial_ends'] == null ? null : DateTime.parse('${x['trial_ends']}').toLocal();
+            }
+          }
+        }
       } else {
         final br = await cloud.get('/rest/v1/businesses?select=*&id=eq.${me!.ownerId}');
         if (br.ok && (br.body as List).isNotEmpty) business = Business.fromJson((br.body as List).first);
@@ -501,6 +545,12 @@ class Store extends ChangeNotifier {
 
   Future<String?> adminRenew(String id, int days, double? amount, String note) async {
     final e = await _w(await cloud.rpc('admin_renew', {'p_business': id, 'p_days': days, 'p_amount': amount, 'p_note': note}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> adminSetPlan(String id, String plan, int max, int trialDays) async {
+    final e = await _w(await cloud.rpc('admin_set_plan', {'p_business': id, 'p_plan': plan, 'p_max': max, 'p_trial_days': trialDays}));
     if (e == null) await sync();
     return e;
   }

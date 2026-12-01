@@ -27,6 +27,9 @@ class Business {
   final int customers, readers, readings30d;
   final double paidTotal;
   final DateTime? lastReading;
+  String plan = 'standard';
+  int? maxCustomers;
+  DateTime? trialEnds;
   Business(this.id, this.code, this.name, this.status, this.notes, this.expiresAt, this.createdAt,
       {this.ownerUsername = '', this.customers = 0, this.readers = 0, this.readings30d = 0, this.paidTotal = 0, this.lastReading});
   factory Business.fromJson(Map j) => Business(
@@ -38,11 +41,15 @@ class Business {
       readers: (j['readers'] ?? 0) as int,
       readings30d: (j['readings_30d'] ?? 0) as int,
       paidTotal: _d(j['paid_total']),
-      lastReading: j['last_reading'] == null ? null : _t(j['last_reading']));
+      lastReading: j['last_reading'] == null ? null : _t(j['last_reading']))
+    ..plan = j['plan'] ?? 'standard'
+    ..maxCustomers = j['max_customers'] as int?
+    ..trialEnds = j['trial_ends'] == null ? null : _t(j['trial_ends']);
   Map<String, dynamic> toJson() => {
         'id': id, 'code': code, 'name': name, 'status': status, 'notes': notes,
         'expires_at': expiresAt?.toUtc().toIso8601String(),
         'created_at': createdAt?.toUtc().toIso8601String(),
+        'plan': plan, 'max_customers': maxCustomers, 'trial_ends': trialEnds?.toUtc().toIso8601String(),
       };
   bool get expired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
   bool get usable => status == 'active' && !expired;
@@ -55,19 +62,21 @@ class Settings {
   int decimals;
   String billLang;
   String? tplAr, tplEn;
-  double lbpRate, ampPrice;
+  double lbpRate, ampPrice, tankOpening, kwhPerLiter, tankAlert;
   bool showBoth;
   Settings({this.price = 0.35, this.fee = 0, this.usd = true, this.decimals = 0, this.billLang = 'ar', this.tplAr, this.tplEn,
-      this.lbpRate = 90000, this.ampPrice = 0, this.showBoth = false});
+      this.lbpRate = 90000, this.ampPrice = 0, this.showBoth = false, this.tankOpening = 0, this.kwhPerLiter = 3, this.tankAlert = 200});
   factory Settings.fromJson(Map j) => Settings(
       price: _d(j['price']), fee: _d(j['fee']), usd: j['usd'] ?? true,
       decimals: (j['decimals'] ?? 0) as int, billLang: j['bill_lang'] ?? 'ar',
       tplAr: j['tpl_ar'], tplEn: j['tpl_en'],
-      lbpRate: j['lbp_rate'] == null ? 90000 : _d(j['lbp_rate']), ampPrice: _d(j['amp_price']), showBoth: j['show_both'] ?? false);
+      lbpRate: j['lbp_rate'] == null ? 90000 : _d(j['lbp_rate']), ampPrice: _d(j['amp_price']), showBoth: j['show_both'] ?? false,
+      tankOpening: _d(j['tank_opening']), kwhPerLiter: j['kwh_per_liter'] == null ? 3 : _d(j['kwh_per_liter']), tankAlert: j['tank_alert'] == null ? 200 : _d(j['tank_alert']));
   Map<String, dynamic> toJson() => {
         'price': price, 'fee': fee, 'usd': usd, 'decimals': decimals,
         'bill_lang': billLang, 'tpl_ar': tplAr, 'tpl_en': tplEn,
         'lbp_rate': lbpRate, 'amp_price': ampPrice, 'show_both': showBoth,
+        'tank_opening': tankOpening, 'kwh_per_liter': kwhPerLiter, 'tank_alert': tankAlert,
       };
 }
 

@@ -219,6 +219,40 @@ class _BusinessScreenState extends State<BusinessScreen> {
     if (mounted) toast(context, e == null ? t('saved') : errText(e));
   }
 
+  Future<void> setPlan(Business b) async {
+    var plan = b.plan;
+    final max = TextEditingController(text: b.maxCustomers?.toString() ?? '');
+    final days = TextEditingController(text: '14');
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => StatefulBuilder(
+            builder: (c, set) => Directionality(
+                  textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                  child: AlertDialog(
+                    backgroundColor: Colors.white,
+                    title: Text(t('plan')),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: plan,
+                        decoration: InputDecoration(labelText: t('plan')),
+                        items: [for (final p in ['trial', 'starter', 'standard', 'pro', 'unlimited']) DropdownMenuItem(value: p, child: Text(t('plan_$p')))],
+                        onChanged: (v) => set(() => plan = v ?? plan),
+                      ),
+                      const SizedBox(height: 12),
+                      Fld(max, t('max_customers'), num: true, hint: t('no_limit')),
+                      if (plan == 'trial') Fld(days, t('trial_days'), num: true),
+                    ]),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
+                      TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('save'))),
+                    ],
+                  ),
+                )));
+    if (ok != true) return;
+    final e = await S.adminSetPlan(b.id, plan, (parseNum(max.text) ?? 0).round(), (parseNum(days.text) ?? 0).round());
+    if (mounted) toast(context, e == null ? t('saved') : errText(e));
+  }
+
   Future<void> edit(Business b) async {
     final n = TextEditingController(text: b.name), no = TextEditingController(text: b.notes);
     DateTime? exp = b.expiresAt;
@@ -279,6 +313,19 @@ class _BusinessScreenState extends State<BusinessScreen> {
                   Kv(t('collected'), fmtMoneyPlain(b.paidTotal)),
                   if (b.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: AlignmentDirectional.centerStart, child: Text(b.notes, style: const TextStyle(color: kMuted)))),
                 ])),
+                secTitle(t('plan')),
+                Panel(
+                    onTap: () => setPlan(b),
+                    child: Row(children: [
+                      Icon(ic('coins'), color: kTeal),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t('plan_${b.plan}'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${b.maxCustomers == null ? t('no_limit') : '${b.customers}/${b.maxCustomers}'}${b.plan == 'trial' && b.trialEnds != null ? '  ·  ${DateFormat('yyyy-MM-dd').format(b.trialEnds!)}' : ''}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                      ])),
+                      Icon(ic('edit'), size: 18, color: kMuted),
+                    ])),
                 secTitle(t('renew')),
                 Row(children: [
                   Expanded(child: FilledButton(onPressed: () => renew(b, 30), child: const Text('+30'))),

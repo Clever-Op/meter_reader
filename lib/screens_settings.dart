@@ -17,6 +17,9 @@ class _SettingsTabState extends State<SettingsTab> {
   late final fee = TextEditingController(text: _s(S.settings.fee));
   late final ampP = TextEditingController(text: _s(S.settings.ampPrice));
   late final rate = TextEditingController(text: _s(S.settings.lbpRate));
+  late final tankOpen = TextEditingController(text: _s(S.settings.tankOpening));
+  late final kwhL = TextEditingController(text: _s(S.settings.kwhPerLiter));
+  late final tankAl = TextEditingController(text: _s(S.settings.tankAlert));
   late final tplAr = TextEditingController(text: S.settings.tplAr ?? defaultTplAr);
   late final tplEn = TextEditingController(text: S.settings.tplEn ?? defaultTplEn);
   bool busy = false;
@@ -33,6 +36,9 @@ class _SettingsTabState extends State<SettingsTab> {
     S.settings.price = p;
     S.settings.fee = f;
     S.settings.ampPrice = parseNum(ampP.text) ?? 0;
+    S.settings.tankOpening = parseNum(tankOpen.text) ?? 0;
+    S.settings.kwhPerLiter = (parseNum(kwhL.text) ?? 3) <= 0 ? 3 : parseNum(kwhL.text)!;
+    S.settings.tankAlert = parseNum(tankAl.text) ?? 0;
     final rt = parseNum(rate.text);
     if (rt != null && rt > 0) S.settings.lbpRate = rt;
     S.settings.tplAr = tplAr.text.trim() == defaultTplAr ? null : tplAr.text;
@@ -66,6 +72,8 @@ class _SettingsTabState extends State<SettingsTab> {
                       }),
                 ]),
               ],
+              if (!widget.admin && b != null) Kv(t('plan'), '${t('plan_${b.plan}')}${b.maxCustomers == null ? '' : ' · ${S.customers.length}/${b.maxCustomers}'}'),
+              if (!widget.admin && b?.plan == 'trial' && b?.trialEnds != null) Kv(t('trial_ends'), DateFormat('yyyy-MM-dd').format(b!.trialEnds!)),
               Kv(t('username'), S.me?.username ?? '-'),
               Kv(t('role'), S.isAdmin ? t('role_admin') : S.isOwner ? t('role_owner') : t('role_reader')),
               if (!widget.admin && b?.expiresAt != null) Kv(t('valid_until'), DateFormat('yyyy-MM-dd').format(b!.expiresAt!)),
@@ -121,6 +129,11 @@ class _SettingsTabState extends State<SettingsTab> {
                   },
                 ),
               ])),
+              secTitle(t('tank')),
+              Fld(tankOpen, t('tank_opening')),
+              Fld(kwhL, t('kwh_per_liter')),
+              Fld(tankAl, t('tank_alert')),
+              Text(t('tank_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
               secTitle(t('bill_msg')),
               SegmentedButton<String>(
                 showSelectedIcon: false,
