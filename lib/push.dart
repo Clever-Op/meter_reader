@@ -12,8 +12,8 @@ class Push {
   static String status = 'off'; // off | no_config | denied | on
 
   static final _local = FlutterLocalNotificationsPlugin();
-  static const _channel = AndroidNotificationChannel('alerts', 'تنبيهات CleverOp',
-      description: 'تنبيهات المازوت والعلب والاشتراك', importance: Importance.high);
+  static const _channel = AndroidNotificationChannel('alerts_v2', 'تنبيهات CleverOp (صوت)',
+      description: 'تنبيهات المازوت والعلب والاشتراك', importance: Importance.max, playSound: true, enableVibration: true);
 
   static Future<bool> _init() async {
     if (ready) return true;
@@ -22,6 +22,7 @@ class Push {
       await Firebase.initializeApp();
       await _local.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_channel);
+      await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       FirebaseMessaging.onMessage.listen((m) {
         final n = m.notification;
         if (n == null) return;
@@ -31,7 +32,7 @@ class Push {
           n.body,
           NotificationDetails(
             android: AndroidNotificationDetails(_channel.id, _channel.name,
-                channelDescription: _channel.description, importance: Importance.high, priority: Priority.high),
+                channelDescription: _channel.description, importance: Importance.max, priority: Priority.max, playSound: true, enableVibration: true),
           ),
         );
       });
