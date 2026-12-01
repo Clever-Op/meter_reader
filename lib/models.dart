@@ -28,6 +28,7 @@ class Business {
   final double paidTotal;
   final DateTime? lastReading;
   String plan = 'standard';
+  String logo = '';
   int? maxCustomers;
   DateTime? trialEnds;
   Business(this.id, this.code, this.name, this.status, this.notes, this.expiresAt, this.createdAt,
@@ -42,6 +43,7 @@ class Business {
       readings30d: (j['readings_30d'] ?? 0) as int,
       paidTotal: _d(j['paid_total']),
       lastReading: j['last_reading'] == null ? null : _t(j['last_reading']))
+    ..logo = (j['logo'] ?? '') as String
     ..plan = j['plan'] ?? 'standard'
     ..maxCustomers = j['max_customers'] as int?
     ..trialEnds = j['trial_ends'] == null ? null : _t(j['trial_ends']);
@@ -49,7 +51,7 @@ class Business {
         'id': id, 'code': code, 'name': name, 'status': status, 'notes': notes,
         'expires_at': expiresAt?.toUtc().toIso8601String(),
         'created_at': createdAt?.toUtc().toIso8601String(),
-        'plan': plan, 'max_customers': maxCustomers, 'trial_ends': trialEnds?.toUtc().toIso8601String(),
+        'logo': logo, 'plan': plan, 'max_customers': maxCustomers, 'trial_ends': trialEnds?.toUtc().toIso8601String(),
       };
   bool get expired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
   bool get usable => status == 'active' && !expired;

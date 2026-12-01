@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'logic.dart';
@@ -23,6 +25,26 @@ class _SettingsTabState extends State<SettingsTab> {
   late final tplAr = TextEditingController(text: S.settings.tplAr ?? defaultTplAr);
   late final tplEn = TextEditingController(text: S.settings.tplEn ?? defaultTplEn);
   bool busy = false;
+  late final bizName = TextEditingController(text: S.business?.name ?? '');
+
+  Future<void> saveName() async {
+    final n = bizName.text.trim();
+    if (n.isEmpty) { toast(context, t('e_fill')); return; }
+    final e = await S.setBranding(name: n);
+    if (mounted) toast(context, e == null ? t('saved') : errText(e));
+  }
+
+  Future<void> pickLogo() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 320, maxHeight: 320, imageQuality: 85);
+    if (x == null) return;
+    final e = await S.setBranding(logo: base64Encode(await x.readAsBytes()));
+    if (mounted) toast(context, e == null ? t('saved') : errText(e));
+  }
+
+  Future<void> removeLogo() async {
+    final e = await S.setBranding(clearLogo: true);
+    if (mounted) toast(context, e == null ? t('saved') : errText(e));
+  }
 
   String _s(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
 
@@ -78,6 +100,24 @@ class _SettingsTabState extends State<SettingsTab> {
               Kv(t('role'), S.isAdmin ? t('role_admin') : S.isOwner ? t('role_owner') : t('role_reader')),
               if (!widget.admin && b?.expiresAt != null) Kv(t('valid_until'), DateFormat('yyyy-MM-dd').format(b!.expiresAt!)),
             ])),
+            if (S.isOwner && !widget.admin) ...[
+              secTitle(t('branding')),
+              Panel(
+                  child: Row(children: [
+                ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                        width: 64, height: 64, color: kInk,
+                        child: (b?.logo ?? '').isNotEmpty ? Image.memory(base64Decode(b!.logo), fit: BoxFit.contain, gaplessPlayback: true) : Icon(ic('zap'), color: kAmber, size: 30))),
+                const SizedBox(width: 14),
+                Expanded(child: Wrap(spacing: 8, runSpacing: 4, children: [
+                  OutlinedButton.icon(onPressed: pickLogo, icon: Icon(ic('image'), size: 18), label: Text(t('logo_pick'))),
+                  if ((b?.logo ?? '').isNotEmpty) TextButton(onPressed: removeLogo, child: Text(t('logo_remove'))),
+                ])),
+              ])),
+              Fld(bizName, t('biz_name'), onChanged: (_) {}),
+              Align(alignment: AlignmentDirectional.centerStart, child: FilledButton.tonal(onPressed: saveName, child: Text(t('save')))),
+            ],
             secTitle(t('language')),
             SegmentedButton<String>(
               showSelectedIcon: false,

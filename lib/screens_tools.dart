@@ -76,7 +76,7 @@ class InvoiceCard extends StatelessWidget {
           Expanded(child: Text(k, style: const TextStyle(color: kMuted, fontSize: 14.5))),
           Text(v, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: bold ? 17 : 15)),
         ]));
-    return Container(
+    return Directionality(textDirection: TextDirection.rtl, child: Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -84,15 +84,16 @@ class InvoiceCard extends StatelessWidget {
             color: kInk,
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
             child: Row(children: [
-              Container(
-                  width: 42, height: 42,
-                  decoration: BoxDecoration(color: kAmber, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(ic('zap'), color: kInk, size: 24)),
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: (S.business?.logo ?? '').isNotEmpty
+                      ? Container(width: 46, height: 46, color: Colors.white, child: Image.memory(base64Decode(S.business!.logo), fit: BoxFit.contain, gaplessPlayback: true))
+                      : Container(width: 42, height: 42, color: kAmber, child: Icon(ic('zap'), color: kInk, size: 24))),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(S.business?.name.isNotEmpty == true ? S.business!.name : t('app'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                Text(t('invoice'), style: TextStyle(color: Colors.white.withValues(alpha: .65), fontSize: 13)),
+                Text(S.business?.name.isNotEmpty == true ? S.business!.name : ta('app'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(ta('invoice'), style: TextStyle(color: Colors.white.withValues(alpha: .65), fontSize: 13)),
               ])),
               Text(DateFormat('yyyy-MM-dd').format(r.date), style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 13.5, fontWeight: FontWeight.w600)),
             ])),
@@ -100,18 +101,18 @@ class InvoiceCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              if (c.meterNo.isNotEmpty) Text('${t('meter')} ${c.meterNo}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+              if (c.meterNo.isNotEmpty) Text('${ta('meter')} ${c.meterNo}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
               const SizedBox(height: 10),
               Center(child: Odo(fmtNum(r.value, dec: dec).replaceAll(',', ''), small: false)),
               const SizedBox(height: 6),
-              row(t('previous'), fmtNum(r.previous, dec: dec)),
-              row(t('current'), fmtNum(r.value, dec: dec)),
+              row(ta('previous'), fmtNum(r.previous, dec: dec)),
+              row(ta('current'), fmtNum(r.value, dec: dec)),
               row('kWh', fmtNum(r.kwh, dec: dec)),
-              row(t('price_kwh'), mnyBase(r.price)),
-              if (r.ampCharge > 0) row(t('amps'), mnyBase(r.ampCharge)),
-              if (fee > 0.0001) row(t('fee'), mnyBase(fee)),
+              row(ta('price_kwh'), mnyBase(r.price)),
+              if (r.ampCharge > 0) row(ta('amps'), mnyBase(r.ampCharge)),
+              if (fee > 0.0001) row(ta('fee'), mnyBase(fee)),
               const Divider(height: 22),
-              row(t('total'), mnyBase(r.total), bold: true),
+              row(ta('total'), mnyBase(r.total), bold: true),
               if (mnyAlt(r.total).isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: Text(mnyAlt(r.total), style: const TextStyle(color: kMuted, fontSize: 13))),
               const SizedBox(height: 10),
               Container(
@@ -120,12 +121,12 @@ class InvoiceCard extends StatelessWidget {
                   child: Row(children: [
                     Icon(bal > 0.005 ? ic('alert') : ic('check'), color: bal > 0.005 ? kBad : kGood, size: 20),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(bal > 0.005 ? t('balance') : t('all_paid'), style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.005 ? kBad : kGood))),
+                    Expanded(child: Text(bal > 0.005 ? ta('balance') : ta('all_paid'), style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.005 ? kBad : kGood))),
                     if (bal > 0.005) Text(mnyBase(bal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kBad)),
                   ])),
             ])),
       ]),
-    );
+    ));
   }
 }
 

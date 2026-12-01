@@ -137,7 +137,7 @@ class CustomersTab extends StatelessWidget {
         Container(
             width: 46, height: 46,
             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring, width: 2.2), color: ring.withValues(alpha: .08)),
-            child: Center(child: Text(c.name.isEmpty ? '?' : c.name.characters.first, style: TextStyle(color: ring, fontWeight: FontWeight.w800, fontSize: 18)))),
+            child: Center(child: Icon(icf('user'), color: ring, size: 24))),
         const SizedBox(width: 12),
         Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

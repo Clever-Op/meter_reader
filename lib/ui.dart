@@ -6,6 +6,7 @@ import 'strings.dart';
 
 late Store S;
 String t(String k) => strings[S.lang]?[k] ?? strings['en']![k] ?? k;
+String ta(String k) => strings['ar']![k] ?? k;
 bool get rtl => S.lang == 'ar';
 
 const kTeal = Color(0xFF12304F); // primary: deep navy

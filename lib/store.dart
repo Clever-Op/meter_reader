@@ -482,6 +482,22 @@ class Store extends ChangeNotifier {
     return e;
   }
 
+  Future<String?> setBranding({String? name, String? logo, bool clearLogo = false}) async {
+    if (!isOwner) return null;
+    final e = await _w(await cloud.rpc('owner_set_branding', {'p_name': name, 'p_logo': logo, 'p_clear': clearLogo}));
+    if (e == null && business != null) {
+      final b = business!;
+      if (name != null && name.trim().isNotEmpty) {
+        business = Business(b.id, b.code, name.trim(), b.status, b.notes, b.expiresAt, b.createdAt)
+          ..plan = b.plan..maxCustomers = b.maxCustomers..trialEnds = b.trialEnds..logo = b.logo;
+      }
+      if (clearLogo) { business!.logo = ''; } else if (logo != null) { business!.logo = logo; }
+      await _saveCache();
+      notifyListeners();
+    }
+    return e;
+  }
+
   Future<String?> pushSettings() async {
     if (!isOwner) return null;
     final e = await _w(await cloud.patch('/rest/v1/settings?owner_id=eq.${me!.ownerId}', settings.toJson()));
