@@ -239,6 +239,7 @@ class CustomerScreen extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text('${fmtNum(r.previous, dec: S.settings.decimals)} → ${fmtNum(r.value, dec: S.settings.decimals)}  ·  ${fmtNum(r.kwh, dec: S.settings.decimals)} kWh${S.isOwner ? '  ·  ${S.nameOf(r.readerId)}' : ''}',
                               style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                          if (r.adjusted) Padding(padding: const EdgeInsets.only(top: 3), child: Text(t('adjusted'), style: const TextStyle(color: kWarn, fontSize: 12.5, fontWeight: FontWeight.w700))),
                         ])),
                         if (r.pending) ...[Icon(ic('clock'), size: 16, color: kWarn), const SizedBox(width: 8)],
                         Text(mny(r.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kTeal)),

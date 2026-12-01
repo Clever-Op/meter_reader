@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'autosync.dart';
 import 'screens_admin.dart';
 import 'screens_auth.dart';
 import 'screens_home.dart';
@@ -12,6 +13,7 @@ Future<void> main() async {
   final p = await SharedPreferences.getInstance();
   S = Store(p);
   runApp(const MeterApp());
+  AutoSync.start();
   if (S.cloud.hasSession) S.sync();
 }
 

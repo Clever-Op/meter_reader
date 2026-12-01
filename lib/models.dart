@@ -91,16 +91,17 @@ class ReadingRec {
   final String discountNote;
   final String? photoPath;
   bool pending;
+  final bool adjusted; // previous value was corrected by the server (two readers, same customer)
   ReadingRec({required this.id, required this.customerId, this.readerId, required this.date, required this.value,
-      required this.previous, required this.kwh, required this.price, required this.total, this.ampCharge = 0, this.discount = 0, this.discountNote = '', this.photoPath, this.pending = false});
+      required this.previous, required this.kwh, required this.price, required this.total, this.ampCharge = 0, this.discount = 0, this.discountNote = '', this.photoPath, this.pending = false, this.adjusted = false});
   factory ReadingRec.fromJson(Map j) => ReadingRec(
       id: j['id'], customerId: j['customer_id'], readerId: j['reader_id'], date: _t(j['taken_at']),
       value: _d(j['value']), previous: _d(j['previous']), kwh: _d(j['kwh']), price: _d(j['price']),
-      total: _d(j['total']), ampCharge: _d(j['amp_charge']), discount: _d(j['discount']), discountNote: j['discount_note'] ?? '', photoPath: j['photo_path']);
+      total: _d(j['total']), ampCharge: _d(j['amp_charge']), discount: _d(j['discount']), discountNote: j['discount_note'] ?? '', photoPath: j['photo_path'], adjusted: j['adjusted'] == true);
   Map<String, dynamic> toJson() => {
         'id': id, 'customer_id': customerId, 'reader_id': readerId,
         'taken_at': date.toUtc().toIso8601String(), 'value': value, 'previous': previous,
-        'kwh': kwh, 'price': price, 'total': total, 'amp_charge': ampCharge, 'discount': discount, 'discount_note': discountNote, 'photo_path': photoPath,
+        'kwh': kwh, 'price': price, 'total': total, 'amp_charge': ampCharge, 'discount': discount, 'discount_note': discountNote, 'photo_path': photoPath, 'adjusted': adjusted,
       };
 }
 

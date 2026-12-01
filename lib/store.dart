@@ -31,6 +31,7 @@ class Store extends ChangeNotifier {
   List<BoxRec> boxes = [];
   List<Business> adminBiz = [];
   List<Map<String, dynamic>> queue = [];
+  List<Map<String, dynamic>> photoQueue = []; // photos whose upload failed, retried on every sync
   bool syncing = false, offline = false;
   DateTime? lastSync;
 
@@ -76,6 +77,8 @@ class Store extends ChangeNotifier {
       _attachPay();
       final q = prefs.getString('queue');
       if (q != null) queue = List<Map<String, dynamic>>.from(jsonDecode(q));
+      final pq = prefs.getString('photoq');
+      if (pq != null) photoQueue = List<Map<String, dynamic>>.from(jsonDecode(pq));
       _applyQueue();
     } catch (_) {}
   }
@@ -340,8 +343,10 @@ class Store extends ChangeNotifier {
     expenses = [];
     adminBiz = [];
     queue = [];
+    photoQueue = [];
     await prefs.remove('cache');
     await prefs.remove('queue');
+    await prefs.remove('photoq');
     notifyListeners();
   }
 
@@ -363,7 +368,7 @@ class Store extends ChangeNotifier {
     syncing = true;
     notifyListeners();
     try {
-      if (queue.isNotEmpty) await _flush();
+      if (queue.isNotEmpty || photoQueue.isNotEmpty) await _flush();
       final pr = await cloud.get('/rest/v1/profiles?select=*&id=eq.${cloud.uid}');
       if (pr.status == 0) {
         offline = true;
@@ -433,10 +438,10 @@ class Store extends ChangeNotifier {
       final rd = Map<String, dynamic>.from(q['reading']);
       final photo = q['photo'] as String?;
       if (photo != null && rd['photo_path'] != null) {
-        try {
-          final f = File(photo);
-          if (await f.exists()) await cloud.upload(rd['photo_path'], await f.readAsBytes());
-        } catch (_) {}
+        if (!await _uploadPhoto(rd['photo_path'], photo)) {
+          // keep the photo for a later retry, never block the reading itself
+          photoQueue.add({'path': rd['photo_path'], 'file': photo});
+        }
       }
       rd['owner_id'] = me?.ownerId;
       final r = await cloud.post('/rest/v1/readings?on_conflict=id', rd, merge: true);
@@ -446,7 +451,36 @@ class Store extends ChangeNotifier {
     }
     queue = rest;
     await _saveQueue();
+    // retry photos that failed before
+    final keep = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final p in photoQueue) {
+      final path = p['path'] as String;
+      if (!seen.add(path)) continue;
+      final file = p['file'] as String;
+      try {
+        if (!await File(file).exists()) continue; // file gone, nothing to retry
+      } catch (_) {
+        continue;
+      }
+      if (!await _uploadPhoto(path, file)) keep.add(p);
+    }
+    photoQueue = keep;
+    await prefs.setString('photoq', jsonEncode(photoQueue));
   }
+
+  Future<bool> _uploadPhoto(String path, String file) async {
+    try {
+      final f = File(file);
+      if (!await f.exists()) return true;
+      return await cloud.upload(path, await f.readAsBytes());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True when something is waiting to be sent: the auto-retry timer keeps running while this is true.
+  bool get hasPendingWork => queue.isNotEmpty || photoQueue.isNotEmpty || offline;
 
   // ---------- readings ----------
   Future<String?> saveReading(Customer c, double value, {String? photoFile, List<Disc> discounts = const []}) async {
