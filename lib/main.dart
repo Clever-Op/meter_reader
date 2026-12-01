@@ -31,6 +31,10 @@ class MeterApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          // Android 15+ draws edge to edge: keep everything above the system navigation bar.
+          builder: (ctx, child) => ColoredBox(
+              color: kBg,
+              child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewPadding.bottom), child: child)),
           home: const Root(),
         ),
       );
