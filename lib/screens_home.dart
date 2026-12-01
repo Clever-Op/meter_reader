@@ -279,7 +279,7 @@ class BillSheet extends StatelessWidget {
                 icon: Icon(ic('file'), size: 18),
                 label: Text(t('share_invoice'))),
             const SizedBox(height: 8),
-            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending)
+            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending && !S.isClosed(r.date))
               Row(children: [
                 Expanded(child: OutlinedButton.icon(onPressed: () => _edit(context), icon: Icon(ic('edit'), size: 18), label: Text(t('edit_reading')))),
                 const SizedBox(width: 8),
@@ -293,7 +293,7 @@ class BillSheet extends StatelessWidget {
                     },
                     child: Icon(ic('trash'), size: 19)),
               ]),
-            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending) const SizedBox(height: 8),
+            if (S.isOwner && c.readings.isNotEmpty && c.readings.first.id == r.id && !r.pending && !S.isClosed(r.date)) const SizedBox(height: 8),
             OutlinedButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: billText(c, r)));

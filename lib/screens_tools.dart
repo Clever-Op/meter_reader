@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'logic.dart';
 import 'models.dart';
 import 'screens_pay.dart';
+import 'store.dart';
 import 'ui.dart';
 
 Future<void> shareBytes(BuildContext context, List<int> bytes, String name, {String? text}) async {
@@ -229,6 +230,8 @@ class _DataState extends State<DataScreen> {
             _row('download', t('export_payments'), 'CSV · Excel', paymentsCsv),
             secTitle(t('import')),
             _row('upload', t('import_customers'), t('import_hint'), importCsv),
+            secTitle(t('month_close')),
+            _row('lock', t('month_close'), t('month_close_hint'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CloseScreen()))),
             secTitle(t('audit')),
             _row('history', t('audit_log'), t('audit_hint'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditScreen()))),
             if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
@@ -265,6 +268,10 @@ class _AuditState extends State<AuditScreen> {
         return '$who: ${d['amount']} ${d['currency']}';
       case 'payment:delete':
         return '${d['amount']} ${d['currency']}';
+      case 'month:close':
+        return '${d['month']}  ${fmtNum((d['profit'] ?? 0) as num, dec: 0)}';
+      case 'month:reopen':
+        return '${d['month']}';
       case 'customers:import':
         return '${d['count']}';
     }
@@ -296,4 +303,66 @@ class _AuditState extends State<AuditScreen> {
                     ]),
         ),
       );
+}
+
+class CloseScreen extends StatefulWidget {
+  const CloseScreen({super.key});
+  @override
+  State<CloseScreen> createState() => _CloseState();
+}
+
+class _CloseState extends State<CloseScreen> {
+  Future<void> toggle(String m, bool closed) async {
+    if (!await confirm(context, closed ? t('reopen_q') : t('close_q'), ok: closed ? t('reopen') : t('close'))) return;
+    final e = closed ? await S.reopenMonth(m) : await S.closeMonth(m);
+    if (mounted) toast(context, e == null ? t('saved') : errText(e));
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(title: Text(t('month_close'))),
+          body: ListenableBuilder(
+            listenable: S,
+            builder: (_, __) {
+              final now = Store.ym(DateTime.now());
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+                Text(t('month_close_hint'), style: const TextStyle(color: kMuted, fontSize: 13.5, height: 1.5)),
+                const SizedBox(height: 8),
+                if (S.months.isEmpty) emptyState(ic('calendar'), t('no_readings')),
+                for (final m in S.months) _tile(m, S.closings.where((c) => c.month == m).firstOrNull, m == now),
+              ]);
+            },
+          ),
+        ),
+      );
+
+  Widget _tile(String m, Closing? cl, bool current) {
+    final closed = cl != null;
+    final s = closed ? cl.summary : S.monthSummary(m);
+    num n(String k) => (s[k] ?? 0) as num;
+    final usd = S.settings.usd;
+    String money(num v) => fmtMoney(v, usd: usd);
+    return Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Icon(closed ? ic('lock') : ic('calendar'), size: 20, color: closed ? kGood : kTeal),
+        const SizedBox(width: 10),
+        Expanded(child: Text(m, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+        Pill(closed ? t('closed') : current ? t('open_now') : t('open'), closed ? kGood : kWarn),
+      ]),
+      const SizedBox(height: 8),
+      Kv(t('billed'), money(n('billed'))),
+      Kv(t('collected'), money(n('collected')), color: kGood),
+      Kv(t('fuel_cost'), money(n('fuel_cost'))),
+      Kv(t('other_exp'), money(n('expenses'))),
+      Kv(n('profit') >= 0 ? t('net_profit') : t('net_loss'), money(n('profit')), bold: true, color: n('profit') >= 0 ? kGood : kBad),
+      const SizedBox(height: 6),
+      OutlinedButton.icon(
+          onPressed: () => toggle(m, closed),
+          icon: Icon(closed ? ic('play') : ic('lock'), size: 18),
+          label: Text(closed ? t('reopen') : t('close_month'))),
+    ]));
+  }
 }

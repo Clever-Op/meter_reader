@@ -170,3 +170,12 @@ class Renewal {
   factory Renewal.fromJson(Map j) =>
       Renewal(j['days'], j['amount'] == null ? null : _d(j['amount']), j['note'] ?? '', _t(j['created_at']));
 }
+
+class Closing {
+  final String month;
+  final Map<String, dynamic> summary;
+  final DateTime at;
+  Closing(this.month, this.summary, this.at);
+  factory Closing.fromJson(Map j) => Closing(j['month'], Map<String, dynamic>.from(j['summary'] ?? {}), _t(j['closed_at']));
+  Map<String, dynamic> toJson() => {'month': month, 'summary': summary, 'closed_at': at.toUtc().toIso8601String()};
+}

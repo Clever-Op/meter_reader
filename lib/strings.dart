@@ -48,6 +48,9 @@ const Map<String, Map<String, String>> strings = {
     'xlsx_hint': 'احفظ ملف الإكسل بصيغة CSV وجرّب مرة ثانية', 'import_none': 'ما لقيت زباين بالملف', 'import_dupes': 'كل الزباين بالملف موجودين من قبل', 'import_q': 'بدك تضيف الزباين الجداد؟ العدد:', 'imported': 'تمت إضافة',
     'audit': 'السجل', 'audit_log': 'سجل التعديلات', 'audit_hint': 'كل تعديل أو حذف أو دفعة مسجّل', 'audit_none': 'ما في تعديلات بعد', 'a_reading': 'قراءة', 'a_payment': 'دفعة', 'a_customers': 'زباين', 'a_edit': 'تعديل', 'a_delete': 'حذف', 'a_add': 'إضافة', 'a_import': 'استيراد',
     'edit_reading': 'تعديل القراءة', 'edit_reading_hint': 'بتتعدّل القراءة والفاتورة، والتعديل بينسجّل.', 'delete_reading_q': 'بدك تحذف هالقراءة؟ الحذف بينسجّل.', 'only_last': 'بتقدر تعدّل آخر قراءة بس',
+    'month_close': 'إقفال الشهر', 'month_close_hint': 'بعد الإقفال بتتثبّت أرقام الشهر وما بتنعدّل القراءات ولا بتنحذف الدفعات. فيك تعيد فتح الشهر.', 'close_month': 'إقفال الشهر', 'close': 'إقفال', 'reopen': 'إعادة فتح', 'closed': 'مقفل', 'open': 'مفتوح', 'open_now': 'الشهر الحالي',
+    'close_q': 'بدك تقفل هالشهر؟', 'reopen_q': 'بدك تعيد فتح هالشهر؟', 'e_closed': 'هالشهر مقفل. أعد فتحه إذا بدك تعدّل.', 'a_month': 'شهر', 'a_close': 'إقفال', 'a_reopen': 'إعادة فتح',
+    'demo_notice': 'حساب تجريبي: ما رح يفتح واتساب لأرقام وهمية. اختار أي شخص بنفسك من قائمة المشاركة.',
     'abnormal': 'استهلاك غير عادي', 'abnormal_q': 'الاستهلاك أعلى أو أقل بكثير من المعتاد. تأكد من القراءة.', 'tpl_hint2': ' {balance}',
   },
   'en': {
@@ -99,6 +102,9 @@ const Map<String, Map<String, String>> strings = {
     'xlsx_hint': 'Save the Excel file as CSV and try again', 'import_none': 'No customers found in the file', 'import_dupes': 'All customers in the file already exist', 'import_q': 'Add the new customers? Count:', 'imported': 'Added',
     'audit': 'History', 'audit_log': 'Edit history', 'audit_hint': 'Every edit, delete and payment is logged', 'audit_none': 'No changes yet', 'a_reading': 'Reading', 'a_payment': 'Payment', 'a_customers': 'Customers', 'a_edit': 'Edited', 'a_delete': 'Deleted', 'a_add': 'Added', 'a_import': 'Imported',
     'edit_reading': 'Edit reading', 'edit_reading_hint': 'The reading and bill are updated and the change is logged.', 'delete_reading_q': 'Delete this reading? The deletion is logged.', 'only_last': 'Only the latest reading can be edited',
+    'month_close': 'Month close', 'month_close_hint': 'After closing, the month is frozen: readings cannot be edited and payments cannot be deleted. You can reopen a month.', 'close_month': 'Close month', 'close': 'Close', 'reopen': 'Reopen', 'closed': 'Closed', 'open': 'Open', 'open_now': 'Current month',
+    'close_q': 'Close this month?', 'reopen_q': 'Reopen this month?', 'e_closed': 'This month is closed. Reopen it to make changes.', 'a_month': 'Month', 'a_close': 'Closed', 'a_reopen': 'Reopened',
+    'demo_notice': 'Demo account: WhatsApp is not opened for fake numbers. Pick any recipient yourself in the share sheet.',
     'abnormal': 'Unusual usage', 'abnormal_q': 'Usage is far above or below normal. Check the reading.', 'tpl_hint2': ' {balance}',
   },
 };

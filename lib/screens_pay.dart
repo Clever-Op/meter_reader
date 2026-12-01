@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'logic.dart';
 import 'models.dart';
@@ -30,7 +31,16 @@ String waPhone(String raw) {
   return p;
 }
 
+bool get isDemo => S.business?.code.toLowerCase() == 'demo';
+
 Future<void> openWa(BuildContext context, Customer c, String text) async {
+  if (isDemo) {
+    // Demo tenant: numbers are fake. Never open a chat with them; use the
+    // share sheet, which has no destination, so nothing is sent by accident.
+    toast(context, t('demo_notice'));
+    await SharePlus.instance.share(ShareParams(text: text));
+    return;
+  }
   final p = waPhone(c.phone);
   if (p.isEmpty) {
     toast(context, t('no_phone'));

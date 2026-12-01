@@ -26,6 +26,7 @@ class Store extends ChangeNotifier {
   List<FuelRec> fuel = [];
   List<ExpenseRec> expenses = [];
   List<Payment> payments = [];
+  List<Closing> closings = [];
   List<Business> adminBiz = [];
   List<Map<String, dynamic>> queue = [];
   bool syncing = false, offline = false;
@@ -65,6 +66,7 @@ class Store extends ChangeNotifier {
         expenses = [for (final p in j['expenses'] ?? []) ExpenseRec.fromJson(p)];
         customers = [for (final p in j['customers'] ?? []) Customer.fromJson(p)];
         payments = [for (final p in j['payments'] ?? []) Payment.fromJson(p)];
+        closings = [for (final p in j['closings'] ?? []) Closing.fromJson(p)];
         final rs = [for (final p in j['readings'] ?? []) ReadingRec.fromJson(p)];
         _attach(rs);
       }
@@ -121,6 +123,67 @@ class Store extends ChangeNotifier {
     final e = await _w(await cloud.delete('/rest/v1/payments?id=eq.${p.id}'));
     if (e == null) {
       await audit('delete', 'payment', p.id, {'amount': p.amount, 'currency': p.currency});
+      await sync();
+    }
+    return e;
+  }
+
+  static String ym(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  bool isClosed(DateTime d) => closings.any((c) => c.month == ym(d));
+
+  /// Months that have readings or payments, newest first.
+  List<String> get months {
+    final s = <String>{};
+    for (final c in customers) {
+      for (final r in c.readings) {
+        s.add(ym(r.date));
+      }
+      for (final p in c.payments) {
+        s.add(ym(p.date));
+      }
+    }
+    return s.toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  Map<String, dynamic> monthSummary(String m) {
+    double billed = 0, kwh = 0, collected = 0, fuelCost = 0, exp = 0;
+    var n = 0;
+    for (final c in customers) {
+      for (final r in c.readings.where((r) => ym(r.date) == m)) {
+        billed += r.total;
+        kwh += r.kwh;
+        n++;
+      }
+      for (final p in c.payments.where((p) => ym(p.date) == m)) {
+        collected += p.base;
+      }
+    }
+    for (final f in fuel.where((f) => ym(f.date) == m)) {
+      fuelCost += f.cost;
+    }
+    for (final e in expenses.where((e) => ym(e.date) == m)) {
+      exp += e.amount;
+    }
+    return {
+      'readings': n, 'kwh': kwh, 'billed': billed, 'collected': collected, 'fuel_cost': fuelCost, 'expenses': exp,
+      'profit': billed - fuelCost - exp, 'outstanding_total': totalDue, 'currency': settings.usd ? 'USD' : 'LBP',
+    };
+  }
+
+  Future<String?> closeMonth(String m) async {
+    final s = monthSummary(m);
+    final e = await _w(await cloud.post('/rest/v1/month_closings', {'owner_id': me!.ownerId, 'month': m, 'summary': s, 'closed_by': me!.id}));
+    if (e == null) {
+      await audit('close', 'month', m, {'month': m, ...s});
+      await sync();
+    }
+    return e;
+  }
+
+  Future<String?> reopenMonth(String m) async {
+    final e = await _w(await cloud.delete('/rest/v1/month_closings?month=eq.$m'));
+    if (e == null) {
+      await audit('reopen', 'month', m, {'month': m});
       await sync();
     }
     return e;
@@ -193,6 +256,7 @@ class Store extends ChangeNotifier {
           'fuel': [for (final f in fuel) f.toJson()],
           'expenses': [for (final f in expenses) f.toJson()],
           'payments': [for (final f in payments) f.toJson()],
+          'closings': [for (final f in closings) f.toJson()],
           'customers': [for (final c in customers) c.toJson()],
           'readings': rs,
         }));
@@ -295,6 +359,7 @@ class Store extends ChangeNotifier {
           if (isOwner) {
             payments = [for (final f in await _all('/rest/v1/payments?select=*&order=paid_at.desc')) Payment.fromJson(f)];
             _attachPay();
+            closings = [for (final f in await _all('/rest/v1/month_closings?select=*&order=month.desc')) Closing.fromJson(f)];
           }
           _applyQueue();
         }
