@@ -29,8 +29,6 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
-  assets:
-    - assets/logo.jpg
     sdk: flutter
   flutter_localizations:
     sdk: flutter
@@ -65,6 +63,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/logo.jpg
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
