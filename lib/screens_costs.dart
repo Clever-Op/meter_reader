@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'logic.dart';
 import 'models.dart';
+import 'charts.dart';
 import 'ui.dart';
 
 const expenseCats = ['salary', 'maintenance', 'parts', 'rent', 'transport', 'other'];
@@ -374,6 +375,12 @@ class _ReportsTabState extends State<ReportsTab> {
                     )
                 ])),
               ],
+              secTitle(t('kwh_trend')),
+              Panel(child: _kwhTrend()),
+              secTitle(t('collection')),
+              Panel(child: _collection()),
+              secTitle(t('top_consumers')),
+              Panel(child: _top()),
               secTitle(t('last6')),
               Panel(child: _chart()),
               const SizedBox(height: 4),
@@ -382,6 +389,48 @@ class _ReportsTabState extends State<ReportsTab> {
           );
         },
       );
+
+  Widget _kwhTrend() {
+    final now = MonthKey.of(DateTime.now());
+    final ms = [for (var i = 11; i >= 0; i--) now.add(-i)];
+    final vals = [for (final m in ms) rep(DateTime(m.y, m.m), DateTime(m.y, m.m + 1)).kwh];
+    return TrendChart(values: vals, labels: [for (final m in ms) '${m.m}']);
+  }
+
+  Widget _collection() {
+    final billed = S.customers.fold(0.0, (a, c) => a + c.billed + c.openingBalance);
+    final paid = S.customers.fold(0.0, (a, c) => a + c.paid);
+    final due = S.customers.fold(0.0, (a, c) => a + (c.balance > 0 ? c.balance : 0));
+    final rate = billed > 0 ? paid / billed : 0.0;
+    return Row(children: [
+      Donut(value: rate, label: '${(rate * 100).toStringAsFixed(0)}%'),
+      const SizedBox(width: 18),
+      Expanded(child: Column(children: [Kv(t('billed'), _money(billed)), Kv(t('collected'), _money(paid)), Kv(t('balance'), _money(due), color: due > 0 ? kBad : null)])),
+    ]);
+  }
+
+  Widget _top() {
+    final now = DateTime.now();
+    final items = <(String, double)>[];
+    for (final c in S.customers) {
+      final k = c.readings.where((r) => r.date.year == now.year && r.date.month == now.month).fold(0.0, (a, r) => a + r.kwh);
+      if (k > 0) items.add((c.name, k));
+    }
+    items.sort((a, b) => b.$2.compareTo(a.$2));
+    final top = items.take(5).toList();
+    if (top.isEmpty) return Text(t('no_data'), style: const TextStyle(color: kMuted));
+    final mx = top.first.$2;
+    return Column(children: [
+      for (final e in top)
+        Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Column(children: [
+              Row(children: [Expanded(child: Text(e.$1)), Text('${fmtNum(e.$2, dec: 0)} kWh', style: const TextStyle(fontWeight: FontWeight.w700))]),
+              const SizedBox(height: 4),
+              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: e.$2 / mx, minHeight: 7, color: kAmber, backgroundColor: kBg)),
+            ])),
+    ]);
+  }
 
   Widget _chart() {
     final now = MonthKey.of(DateTime.now());

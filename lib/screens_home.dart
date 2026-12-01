@@ -11,6 +11,7 @@ import 'screens_costs.dart';
 import 'screens_pay.dart';
 import 'screens_tools.dart';
 import 'screens_settings.dart';
+import 'charts.dart';
 import 'screens_boxes.dart';
 import 'ui.dart';
 
@@ -395,9 +396,12 @@ class _ReadingState extends State<ReadingScreen> {
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
           if (!c.flat) ...[
           if (photo != null)
-            ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: kIsWeb ? const SizedBox() : Image.file(File(photo!), height: 220, fit: BoxFit.cover))
+            SizedBox(
+                height: 240,
+                child: ScanFrame(
+                    scanning: busy,
+                    captured: !busy && ocrDone && cands.isNotEmpty ? '${t('captured')}: ${_fmt(cands.first.value)}' : null,
+                    child: kIsWeb ? const SizedBox() : Image.file(File(photo!), fit: BoxFit.cover)))
           else
             Panel(
                 child: SizedBox(
