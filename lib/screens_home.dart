@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:url_launcher/url_launcher.dart';
 import 'logic.dart';
 import 'models.dart';
 import 'screens_costs.dart';
+import 'screens_pay.dart';
 import 'screens_settings.dart';
 import 'ui.dart';
 
@@ -25,12 +25,14 @@ class _HomeShellState extends State<HomeShell> {
     final owner = S.isOwner;
     final pages = <Widget>[
       const CustomersTab(),
+      if (owner) const CollectTab(),
       if (owner) const CostsTab(),
       if (owner) const ReportsTab(),
       const SettingsTab(),
     ];
     final dests = <NavigationDestination>[
       NavigationDestination(icon: Icon(ic('users')), label: t('customers')),
+      if (owner) NavigationDestination(icon: Icon(ic('wallet')), label: t('collection')),
       if (owner) NavigationDestination(icon: Icon(ic('fuel')), label: t('costs')),
       if (owner) NavigationDestination(icon: Icon(ic('chart')), label: t('reports')),
       NavigationDestination(icon: Icon(ic('cog')), label: t('settings')),
@@ -137,24 +139,15 @@ String billText(Customer c, ReadingRec r) {
     'prev': fmtNum(r.previous, dec: dec),
     'curr': fmtNum(r.value, dec: dec),
     'kwh': fmtNum(r.kwh, dec: dec),
-    'price': fmtMoney(r.price, usd: s.usd).replaceAll('.00', ''),
-    'fee': fmtMoney(s.fee, usd: s.usd),
-    'total': fmtMoney(r.total, usd: s.usd),
+    'price': mny(r.price).replaceAll('.00', ''),
+    'balance': mny(c.balance),
+    'fee': mny(s.fee),
+    'total': mny(r.total),
   });
 }
 
 Future<void> sendWhatsApp(BuildContext context, Customer c, ReadingRec r) async {
-  var p = c.phone.replaceAll(RegExp(r'[^0-9+]'), '');
-  if (p.isEmpty) {
-    toast(context, t('no_phone'));
-    return;
-  }
-  if (p.startsWith('+')) p = p.substring(1);
-  if (p.startsWith('00')) p = p.substring(2);
-  if (p.startsWith('0')) p = '961${p.substring(1)}';
-  final u = Uri.parse('https://wa.me/$p?text=${Uri.encodeComponent(billText(c, r))}');
-  final ok = await launchUrl(u, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) toast(context, t('wa_fail'));
+  await openWa(context, c, billText(c, r));
 }
 
 class CustomerScreen extends StatelessWidget {
@@ -183,10 +176,12 @@ class CustomerScreen extends StatelessWidget {
                   Kv(t('last_reading'), fmtNum(c.lastValue, dec: S.settings.decimals), bold: true),
                   if (S.isOwner) Kv(t('assigned'), S.nameOf(c.assignedTo)),
                 ])),
+                if (S.isOwner) ...[BalancePanel(c), const SizedBox(height: 10)],
                 FilledButton.icon(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReadingScreen(c.id))),
                     icon: Icon(ic('camera'), size: 20),
                     label: Text(t('new_reading'))),
+                if (S.isOwner && c.payments.isNotEmpty) ...[secTitle(t('payments_hist')), PaymentsList(c)],
                 secTitle(t('history')),
                 if (c.readings.isEmpty) emptyState(ic('history'), t('no_readings')),
                 for (final r in c.readings)
@@ -201,7 +196,7 @@ class CustomerScreen extends StatelessWidget {
                               style: const TextStyle(color: kMuted, fontSize: 13.5)),
                         ])),
                         if (r.pending) ...[Icon(ic('clock'), size: 16, color: kWarn), const SizedBox(width: 8)],
-                        Text(fmtMoney(r.total, usd: S.settings.usd), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kTeal)),
+                        Text(mny(r.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kTeal)),
                       ])),
               ]),
             ),
@@ -216,7 +211,6 @@ class BillSheet extends StatelessWidget {
   final ReadingRec r;
   @override
   Widget build(BuildContext context) {
-    final u = S.settings.usd;
     final dec = S.settings.decimals;
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -230,10 +224,11 @@ class BillSheet extends StatelessWidget {
             Kv(t('previous'), fmtNum(r.previous, dec: dec)),
             Kv(t('current'), fmtNum(r.value, dec: dec)),
             Kv('kWh', fmtNum(r.kwh, dec: dec)),
-            Kv(t('price_kwh'), fmtMoney(r.price, usd: u)),
-            Kv(t('fee'), fmtMoney(r.total - r.kwh * r.price, usd: u)),
+            Kv(t('price_kwh'), mny(r.price)),
+            if (r.ampCharge > 0) Kv(t('amps'), mny(r.ampCharge)),
+            Kv(t('fee'), mny(r.total - r.kwh * r.price - r.ampCharge)),
             const Divider(),
-            Kv(t('total'), fmtMoney(r.total, usd: u), bold: true, color: kTeal),
+            Kv(t('total'), mny(r.total), bold: true, color: kTeal),
             const SizedBox(height: 14),
             FilledButton.icon(onPressed: () => sendWhatsApp(context, c, r), icon: Icon(ic('send'), size: 18), label: Text(t('send_wa'))),
             const SizedBox(height: 8),
@@ -302,7 +297,7 @@ class _ReadingState extends State<ReadingScreen> {
   @override
   Widget build(BuildContext context) {
     final v = val;
-    final bill = v == null ? null : computeBill(c.lastValue, v, S.settings.price, S.settings.fee);
+    final bill = v == null ? null : computeBill(c.lastValue, v, S.settings.price, S.settings.fee, amps: c.amps, ampPrice: S.settings.ampPrice);
     final low = v != null && v < c.lastValue;
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -341,9 +336,11 @@ class _ReadingState extends State<ReadingScreen> {
             Kv(t('previous'), fmtNum(c.lastValue, dec: S.settings.decimals)),
             if (bill != null) ...[
               Kv('kWh', fmtNum(bill.kwh, dec: S.settings.decimals)),
-              Kv(t('price_kwh'), fmtMoney(S.settings.price, usd: S.settings.usd)),
+              Kv(t('price_kwh'), mny(S.settings.price)),
               const Divider(),
-              Kv(t('total'), fmtMoney(bill.total, usd: S.settings.usd), bold: true, color: kTeal),
+              Kv(t('total'), mny(bill.total), bold: true, color: kTeal),
+              if (isAbnormal(bill.kwh, [for (final r in c.readings.take(6)) r.kwh]))
+                Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [Icon(ic('alert'), size: 18, color: kWarn), const SizedBox(width: 8), Expanded(child: Text('${t('abnormal')}: ${t('abnormal_q')}', style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700, fontSize: 13.5)))])),
             ],
           ])),
           if (low) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(t('lower_warn'), style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700))),
@@ -378,6 +375,8 @@ class _CustomerFormState extends State<CustomerForm> {
   late final meter = TextEditingController(text: widget.c?.meterNo);
   late final phone = TextEditingController(text: widget.c?.phone);
   late final start = TextEditingController(text: widget.c == null ? '' : '${widget.c!.startReading}');
+  late final amps = TextEditingController(text: widget.c == null || widget.c!.amps == 0 ? '' : '${widget.c!.amps}');
+  late final opening = TextEditingController(text: widget.c == null || widget.c!.openingBalance == 0 ? '' : '${widget.c!.openingBalance}');
   String? assigned;
   bool busy = false;
 
@@ -400,6 +399,8 @@ class _CustomerFormState extends State<CustomerForm> {
     c.phone = phone.text.trim();
     c.startReading = parseNum(start.text) ?? 0;
     c.assignedTo = assigned;
+    c.amps = parseNum(amps.text) ?? 0;
+    c.openingBalance = parseNum(opening.text) ?? 0;
     final e = await S.upsertCustomer(c, isNew: isNew);
     if (!mounted) return;
     setState(() => busy = false);
@@ -436,6 +437,8 @@ class _CustomerFormState extends State<CustomerForm> {
           Fld(meter, t('meter'), latin: true),
           Fld(phone, t('phone_wa'), latin: true, hint: '03 123 456'),
           Fld(start, t('start_reading'), num: true),
+          Fld(amps, t('amps'), num: true),
+          Fld(opening, t('opening_balance'), num: true),
           DropdownButtonFormField<String>(
             initialValue: people.any((p) => p.id == assigned) ? assigned : null,
             decoration: InputDecoration(labelText: t('assigned')),

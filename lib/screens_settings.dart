@@ -14,6 +14,8 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> {
   late final price = TextEditingController(text: _s(S.settings.price));
   late final fee = TextEditingController(text: _s(S.settings.fee));
+  late final ampP = TextEditingController(text: _s(S.settings.ampPrice));
+  late final rate = TextEditingController(text: _s(S.settings.lbpRate));
   late final tplAr = TextEditingController(text: S.settings.tplAr ?? defaultTplAr);
   late final tplEn = TextEditingController(text: S.settings.tplEn ?? defaultTplEn);
   bool busy = false;
@@ -29,6 +31,9 @@ class _SettingsTabState extends State<SettingsTab> {
     setState(() => busy = true);
     S.settings.price = p;
     S.settings.fee = f;
+    S.settings.ampPrice = parseNum(ampP.text) ?? 0;
+    final rt = parseNum(rate.text);
+    if (rt != null && rt > 0) S.settings.lbpRate = rt;
     S.settings.tplAr = tplAr.text.trim() == defaultTplAr ? null : tplAr.text;
     S.settings.tplEn = tplEn.text.trim() == defaultTplEn ? null : tplEn.text;
     final e = await S.pushSettings();
@@ -76,6 +81,21 @@ class _SettingsTabState extends State<SettingsTab> {
               secTitle(t('pricing')),
               Fld(price, t('price_kwh'), num: true),
               Fld(fee, t('fee'), num: true),
+              Fld(ampP, t('amp_price'), num: true),
+              Text(t('pricing_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
+              const SizedBox(height: 8),
+              Fld(rate, t('lbp_rate'), num: true),
+              Panel(
+                  pad: 4,
+                  child: SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                      title: Text(t('show_both')),
+                      value: S.settings.showBoth,
+                      activeThumbColor: kTeal,
+                      onChanged: (v) {
+                        S.settings.showBoth = v;
+                        S.pushSettings();
+                      })),
               Panel(
                   pad: 4,
                   child: SwitchListTile(

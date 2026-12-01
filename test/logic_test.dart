@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meterreader/logic.dart';
+import 'package:meterreader/models.dart';
 
 void main() {
   test('template fills known keys and keeps unknown', () {
@@ -45,5 +46,38 @@ void main() {
     expect(r.profit, -50);
     expect(r.byCat['salary'], 50);
     expect(const MonthKey(2026, 12).add(1), const MonthKey(2027, 1));
+  });
+
+  group('payments and pricing', () {
+    test('per-amp plus kwh plus fee', () {
+      final b = computeBill(100, 130, 0.35, 2, amps: 10, ampPrice: 5);
+      expect(b.total, closeTo(30 * 0.35 + 50 + 2, 1e-9));
+    });
+    test('fixed only', () {
+      expect(computeBill(0, 0, 0, 20, amps: 0, ampPrice: 0).total, 20);
+    });
+    test('currency conversion', () {
+      expect(toBase(90000, 'LBP', 90000, true), 1);
+      expect(toBase(5, 'USD', 90000, true), 5);
+      expect(toBase(5, 'USD', 90000, false), 450000);
+      expect(toBase(45000, 'LBP', 90000, false), 45000);
+    });
+    test('balance: opening + billed - paid, partial payments', () {
+      final c = Customer(id: 'c', name: 'x', openingBalance: 3);
+      c.readings = [
+        ReadingRec(id: 'r1', customerId: 'c', date: DateTime(2026), value: 10, previous: 0, kwh: 10, price: 1, total: 10),
+        ReadingRec(id: 'r2', customerId: 'c', date: DateTime(2026), value: 20, previous: 10, kwh: 10, price: 1, total: 10),
+      ];
+      expect(c.balance, 23);
+      c.payments = [Payment(id: 'p', customerId: 'c', amount: 45000, currency: 'LBP', rate: 90000, base: 0.5, date: DateTime(2026))];
+      expect(c.balance, 22.5);
+      c.payments.add(Payment(id: 'p2', customerId: 'c', amount: 30, base: 30, date: DateTime(2026)));
+      expect(c.balance, -7.5);
+    });
+    test('abnormal flag', () {
+      expect(isAbnormal(500, [100, 120, 90]), true);
+      expect(isAbnormal(110, [100, 120, 90]), false);
+      expect(isAbnormal(500, [100]), false);
+    });
   });
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
+import 'logic.dart';
 import 'models.dart';
 
 final ValueNotifier<String> langNotifier = ValueNotifier<String>('ar');
@@ -24,6 +25,7 @@ class Store extends ChangeNotifier {
   List<Profile> readers = [];
   List<FuelRec> fuel = [];
   List<ExpenseRec> expenses = [];
+  List<Payment> payments = [];
   List<Business> adminBiz = [];
   List<Map<String, dynamic>> queue = [];
   bool syncing = false, offline = false;
@@ -62,9 +64,11 @@ class Store extends ChangeNotifier {
         fuel = [for (final p in j['fuel'] ?? []) FuelRec.fromJson(p)];
         expenses = [for (final p in j['expenses'] ?? []) ExpenseRec.fromJson(p)];
         customers = [for (final p in j['customers'] ?? []) Customer.fromJson(p)];
+        payments = [for (final p in j['payments'] ?? []) Payment.fromJson(p)];
         final rs = [for (final p in j['readings'] ?? []) ReadingRec.fromJson(p)];
         _attach(rs);
       }
+      _attachPay();
       final q = prefs.getString('queue');
       if (q != null) queue = List<Map<String, dynamic>>.from(jsonDecode(q));
       _applyQueue();
@@ -82,6 +86,38 @@ class Store extends ChangeNotifier {
     for (final c in customers) {
       c.readings.sort((a, b) => b.date.compareTo(a.date));
     }
+  }
+
+  void _attachPay() {
+    final m = {for (final c in customers) c.id: c};
+    for (final c in customers) {
+      c.payments = [];
+    }
+    for (final p in payments) {
+      m[p.customerId]?.payments.add(p);
+    }
+    for (final c in customers) {
+      c.payments.sort((a, b) => b.date.compareTo(a.date));
+    }
+  }
+
+  double get totalBilled => customers.fold(0.0, (a, c) => a + c.openingBalance + c.billed);
+  double get totalPaid => customers.fold(0.0, (a, c) => a + c.paid);
+  double get totalDue => customers.fold(0.0, (a, c) => a + (c.balance > 0 ? c.balance : 0));
+
+  Future<String?> addPayment(Customer c, double amount, String currency, String note) async {
+    final p = Payment(
+        id: newId(), customerId: c.id, amount: amount, currency: currency, rate: settings.lbpRate,
+        base: toBase(amount, currency, settings.lbpRate, settings.usd), date: DateTime.now(), note: note);
+    final e = await _w(await cloud.post('/rest/v1/payments', {...p.toJson(), 'owner_id': me!.ownerId, 'created_by': me!.id}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<String?> deletePayment(Payment p) async {
+    final e = await _w(await cloud.delete('/rest/v1/payments?id=eq.${p.id}'));
+    if (e == null) await sync();
+    return e;
   }
 
   void _applyQueue() {
@@ -105,6 +141,7 @@ class Store extends ChangeNotifier {
           'readers': [for (final p in readers) p.toJson()],
           'fuel': [for (final f in fuel) f.toJson()],
           'expenses': [for (final f in expenses) f.toJson()],
+          'payments': [for (final f in payments) f.toJson()],
           'customers': [for (final c in customers) c.toJson()],
           'readings': rs,
         }));
@@ -129,6 +166,7 @@ class Store extends ChangeNotifier {
     me = null;
     business = null;
     customers = [];
+    payments = [];
     readers = [];
     fuel = [];
     expenses = [];
@@ -203,6 +241,10 @@ class Store extends ChangeNotifier {
             fuel = [for (final f in await _all('/rest/v1/fuel_purchases?select=*&order=bought_at.desc')) FuelRec.fromJson(f)];
             expenses = [for (final f in await _all('/rest/v1/expenses?select=*&order=spent_at.desc')) ExpenseRec.fromJson(f)];
           }
+          if (isOwner) {
+            payments = [for (final f in await _all('/rest/v1/payments?select=*&order=paid_at.desc')) Payment.fromJson(f)];
+            _attachPay();
+          }
           _applyQueue();
         }
       }
@@ -244,12 +286,13 @@ class Store extends ChangeNotifier {
     final prev = c.lastValue;
     final price = settings.price;
     final kwh = (value - prev) < 0 ? 0.0 : value - prev;
-    final total = kwh * price + settings.fee;
+    final amp = c.amps * settings.ampPrice;
+    final total = kwh * price + amp + settings.fee;
     final id = newId();
     final path = photoFile == null ? null : '${me!.ownerId}/${c.id}/$id.jpg';
     final rec = ReadingRec(
         id: id, customerId: c.id, readerId: me!.id, date: DateTime.now(), value: value,
-        previous: prev, kwh: kwh, price: price, total: total, photoPath: path, pending: true);
+        previous: prev, kwh: kwh, price: price, total: total, ampCharge: amp, photoPath: path, pending: true);
     queue.add({'reading': rec.toJson(), 'photo': photoFile});
     await _saveQueue();
     c.readings.insert(0, rec);

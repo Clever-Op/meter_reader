@@ -55,14 +55,19 @@ class Settings {
   int decimals;
   String billLang;
   String? tplAr, tplEn;
-  Settings({this.price = 0.35, this.fee = 0, this.usd = true, this.decimals = 0, this.billLang = 'ar', this.tplAr, this.tplEn});
+  double lbpRate, ampPrice;
+  bool showBoth;
+  Settings({this.price = 0.35, this.fee = 0, this.usd = true, this.decimals = 0, this.billLang = 'ar', this.tplAr, this.tplEn,
+      this.lbpRate = 90000, this.ampPrice = 0, this.showBoth = false});
   factory Settings.fromJson(Map j) => Settings(
       price: _d(j['price']), fee: _d(j['fee']), usd: j['usd'] ?? true,
       decimals: (j['decimals'] ?? 0) as int, billLang: j['bill_lang'] ?? 'ar',
-      tplAr: j['tpl_ar'], tplEn: j['tpl_en']);
+      tplAr: j['tpl_ar'], tplEn: j['tpl_en'],
+      lbpRate: j['lbp_rate'] == null ? 90000 : _d(j['lbp_rate']), ampPrice: _d(j['amp_price']), showBoth: j['show_both'] ?? false);
   Map<String, dynamic> toJson() => {
         'price': price, 'fee': fee, 'usd': usd, 'decimals': decimals,
         'bill_lang': billLang, 'tpl_ar': tplAr, 'tpl_en': tplEn,
+        'lbp_rate': lbpRate, 'amp_price': ampPrice, 'show_both': showBoth,
       };
 }
 
@@ -71,38 +76,59 @@ class ReadingRec {
   final String customerId;
   final String? readerId;
   final DateTime date;
-  final double value, previous, kwh, price, total;
+  final double value, previous, kwh, price, total, ampCharge;
   final String? photoPath;
   bool pending;
   ReadingRec({required this.id, required this.customerId, this.readerId, required this.date, required this.value,
-      required this.previous, required this.kwh, required this.price, required this.total, this.photoPath, this.pending = false});
+      required this.previous, required this.kwh, required this.price, required this.total, this.ampCharge = 0, this.photoPath, this.pending = false});
   factory ReadingRec.fromJson(Map j) => ReadingRec(
       id: j['id'], customerId: j['customer_id'], readerId: j['reader_id'], date: _t(j['taken_at']),
       value: _d(j['value']), previous: _d(j['previous']), kwh: _d(j['kwh']), price: _d(j['price']),
-      total: _d(j['total']), photoPath: j['photo_path']);
+      total: _d(j['total']), ampCharge: _d(j['amp_charge']), photoPath: j['photo_path']);
   Map<String, dynamic> toJson() => {
         'id': id, 'customer_id': customerId, 'reader_id': readerId,
         'taken_at': date.toUtc().toIso8601String(), 'value': value, 'previous': previous,
-        'kwh': kwh, 'price': price, 'total': total, 'photo_path': photoPath,
+        'kwh': kwh, 'price': price, 'total': total, 'amp_charge': ampCharge, 'photo_path': photoPath,
       };
 }
 
 class Customer {
   final String id;
   String name, meterNo, phone;
-  double startReading;
+  double startReading, amps, openingBalance;
   String? assignedTo;
   List<ReadingRec> readings = [];
-  Customer({required this.id, required this.name, this.meterNo = '', this.phone = '', this.startReading = 0, this.assignedTo});
+  List<Payment> payments = [];
+  Customer({required this.id, required this.name, this.meterNo = '', this.phone = '', this.startReading = 0, this.assignedTo, this.amps = 0, this.openingBalance = 0});
   factory Customer.fromJson(Map j) => Customer(
       id: j['id'], name: j['name'] ?? '', meterNo: j['meter_no'] ?? '', phone: j['phone'] ?? '',
-      startReading: _d(j['start_reading']), assignedTo: j['assigned_to']);
+      startReading: _d(j['start_reading']), assignedTo: j['assigned_to'], amps: _d(j['amps']), openingBalance: _d(j['opening_balance']));
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'meter_no': meterNo, 'phone': phone,
-        'start_reading': startReading, 'assigned_to': assignedTo,
+        'start_reading': startReading, 'assigned_to': assignedTo, 'amps': amps, 'opening_balance': openingBalance,
       };
   ReadingRec? get last => readings.isEmpty ? null : readings.first; // sorted newest first
   double get lastValue => last?.value ?? startReading;
+  double get billed => readings.fold(0.0, (a, r) => a + r.total);
+  double get paid => payments.fold(0.0, (a, p) => a + p.base);
+  /// Amount the customer still owes, in the business base currency.
+  double get balance => openingBalance + billed - paid;
+}
+
+class Payment {
+  final String id;
+  final String customerId;
+  final double amount, rate, base;
+  final String currency, note;
+  final DateTime date;
+  Payment({required this.id, required this.customerId, required this.amount, this.currency = 'USD', this.rate = 1, required this.base, required this.date, this.note = ''});
+  factory Payment.fromJson(Map j) => Payment(
+      id: j['id'], customerId: j['customer_id'], amount: _d(j['amount']), currency: j['currency'] ?? 'USD',
+      rate: _d(j['rate']), base: _d(j['base_amount']), date: _t(j['paid_at']), note: j['note'] ?? '');
+  Map<String, dynamic> toJson() => {
+        'id': id, 'customer_id': customerId, 'amount': amount, 'currency': currency, 'rate': rate,
+        'base_amount': base, 'paid_at': date.toUtc().toIso8601String(), 'note': note,
+      };
 }
 
 class FuelRec {

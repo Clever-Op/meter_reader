@@ -23,10 +23,27 @@ class Bill {
   Bill(this.kwh, this.energy, this.fee, this.total);
 }
 
-Bill computeBill(double prev, double curr, double price, double fee) {
+/// Total = kWh x price + amps x per-amp price + fixed fee. Unused parts are 0,
+/// so per-kWh, per-amp and fixed-only pricing are all the same formula.
+Bill computeBill(double prev, double curr, double price, double fee, {double amps = 0, double ampPrice = 0}) {
   final kwh = max(0.0, curr - prev);
-  final energy = kwh * price;
+  final energy = kwh * price + amps * ampPrice;
   return Bill(kwh, energy, fee, energy + fee);
+}
+
+/// Convert a payment typed in [currency] to the business base currency.
+/// [rate] is LBP per 1 USD. [baseUsd] says whether the base currency is USD.
+double toBase(double amount, String currency, double rate, bool baseUsd) {
+  if (baseUsd) return currency == 'USD' ? amount : (rate > 0 ? amount / rate : 0);
+  return currency == 'LBP' ? amount : amount * rate;
+}
+
+/// Is a reading unusual compared with the customer's recent usage?
+bool isAbnormal(double kwh, List<double> recent) {
+  final h = recent.where((x) => x > 0).toList();
+  if (h.length < 2) return false;
+  final avg = h.reduce((a, b) => a + b) / h.length;
+  return kwh > avg * 2.5 || (kwh < avg * 0.2 && avg > 5);
 }
 
 String fillTemplate(String tpl, Map<String, String> v) =>
@@ -40,6 +57,7 @@ const defaultTplAr = '''مرحبا {name}،
 سعر الكيلوواط: {price}
 الاشتراك الثابت: {fee}
 المجموع: {total}
+الرصيد المستحق: {balance}
 شكراً لك''';
 
 const defaultTplEn = '''Hello {name},
@@ -50,6 +68,7 @@ Usage: {kwh} kWh
 Price per kWh: {price}
 Fixed fee: {fee}
 Total: {total}
+Balance due: {balance}
 Thank you''';
 
 /// ---------- OCR parsing ----------
