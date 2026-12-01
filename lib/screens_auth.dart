@@ -66,12 +66,9 @@ class _LoginState extends State<LoginScreen> {
                             label: Text(S.lang == 'ar' ? 'English' : 'العربية'))),
                     const SizedBox(height: 8),
                     Center(
-                        child: Container(
-                            width: 68, height: 68,
-                            decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: kInk.withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))]),
-                            child: Icon(ic('zap'), color: kAmber, size: 36))),
-                    const SizedBox(height: 18),
-                    Text(t('app'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                        child: ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: Image.asset('assets/logo.jpg', width: 230, height: 230, fit: BoxFit.cover))),
                     const SizedBox(height: 4),
                     Text(t('login_sub'), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 15)),
                     const SizedBox(height: 28),

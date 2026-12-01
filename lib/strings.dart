@@ -1,6 +1,6 @@
 const Map<String, Map<String, String>> strings = {
   'ar': {
-    'app': 'قارئ العدادات', 'login_sub': 'سجّل دخولك لمؤسستك', 'biz_id': 'رقم المؤسسة', 'username': 'اسم المستخدم', 'password': 'كلمة السر',
+    'app': 'CleverOp Meter Reader', 'login_sub': 'سجّل دخولك لمؤسستك', 'biz_id': 'رقم المؤسسة', 'username': 'اسم المستخدم', 'password': 'كلمة السر',
     'login': 'تسجيل الدخول', 'login_help': 'رقم المؤسسة واسم المستخدم وكلمة السر بيعطيك ياها صاحب المؤسسة أو مزوّد الخدمة.',
     'logout': 'تسجيل الخروج', 'logout_pending': 'في قراءات لسا ما انرفعت. إذا خرجت بتضيع. بدك تخرج؟',
     'e_net': 'ما في اتصال بالإنترنت', 'e_login': 'رقم المؤسسة أو اليوزر أو الباسورد غلط', 'e_fill': 'عبّي كل الخانات المطلوبة',
@@ -58,7 +58,7 @@ const Map<String, Map<String, String>> strings = {
     'abnormal': 'استهلاك غير عادي', 'abnormal_q': 'الاستهلاك أعلى أو أقل بكثير من المعتاد. تأكد من القراءة.', 'tpl_hint2': ' {balance}',
   },
   'en': {
-    'app': 'Meter Reader', 'login_sub': 'Sign in to your business', 'biz_id': 'Business ID', 'username': 'Username', 'password': 'Password',
+    'app': 'CleverOp Meter Reader', 'login_sub': 'Sign in to your business', 'biz_id': 'Business ID', 'username': 'Username', 'password': 'Password',
     'login': 'Sign in', 'login_help': 'Your Business ID, username and password come from your business owner or service provider.',
     'logout': 'Sign out', 'logout_pending': 'Some readings are not uploaded yet and will be lost. Sign out anyway?',
     'e_net': 'No internet connection', 'e_login': 'Wrong Business ID, username or password', 'e_fill': 'Fill in all required fields',
