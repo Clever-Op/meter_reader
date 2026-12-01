@@ -5,9 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'models.dart';
 
+final ValueNotifier<String> langNotifier = ValueNotifier<String>('ar');
+
 class Store extends ChangeNotifier {
   Store(this.prefs) : cloud = Cloud(prefs) {
     lang = prefs.getString('lang') ?? 'ar';
+    langNotifier.value = lang;
     _loadCache();
   }
   final SharedPreferences prefs;
@@ -41,8 +44,9 @@ class Store extends ChangeNotifier {
 
   Future<void> setLang(String l) async {
     lang = l;
-    await prefs.setString('lang', l);
+    langNotifier.value = l;
     notifyListeners();
+    await prefs.setString('lang', l);
   }
 
   // ---------- cache ----------
@@ -110,6 +114,15 @@ class Store extends ChangeNotifier {
 
   // ---------- auth ----------
   Future<String?> login(String code, String user, String pass) async {
+    try {
+      return await _login(code, user, pass).timeout(const Duration(seconds: 40));
+    } catch (_) {
+      await cloud.clear();
+      return 'net';
+    }
+  }
+
+  Future<String?> _login(String code, String user, String pass) async {
     final e = await cloud.login(code, user, pass);
     if (e != null) return e;
     await prefs.remove('cache');

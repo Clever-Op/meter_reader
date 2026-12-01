@@ -18,13 +18,13 @@ Future<void> main() async {
 class MeterApp extends StatelessWidget {
   const MeterApp({super.key});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: S,
-        builder: (_, __) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+        valueListenable: langNotifier,
+        builder: (_, __, ___) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Meter Reader',
           theme: buildTheme(),
-          locale: Locale(S.lang),
+          locale: Locale(langNotifier.value),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
@@ -39,10 +39,17 @@ class MeterApp extends StatelessWidget {
 class Root extends StatelessWidget {
   const Root({super.key});
   @override
-  Widget build(BuildContext context) {
-    if (!S.loggedIn) return const LoginScreen();
-    if (S.isAdmin) return const AdminShell();
-    if (S.blocked) return const BlockedScreen();
-    return const HomeShell();
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: S,
+        builder: (_, __) {
+          final Widget w = !S.loggedIn
+              ? LoginScreen()
+              : S.isAdmin
+                  ? AdminShell()
+                  : S.blocked
+                      ? BlockedScreen()
+                      : HomeShell();
+          return KeyedSubtree(key: ValueKey('${S.lang}-${w.runtimeType}'), child: w);
+        },
+      );
 }
