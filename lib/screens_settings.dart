@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'logic.dart';
 import 'screens_tools.dart';
+import 'push.dart';
 import 'ui.dart';
 
 class SettingsTab extends StatefulWidget {
@@ -190,6 +191,21 @@ class _SettingsTabState extends State<SettingsTab> {
               Text(t('tpl_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
               const SizedBox(height: 12),
               FilledButton(onPressed: busy ? null : saveOwner, child: Text(t('save'))),
+              secTitle(t('notifications')),
+              Panel(
+                  onTap: () async {
+                    await Push.register(S, ask: true);
+                    if (mounted) {
+                      setState(() {});
+                      toast(context, switch (Push.status) { 'on' => t('push_on'), 'denied' => t('push_denied'), 'no_config' => t('push_noconfig'), _ => t('push_off') });
+                    }
+                  },
+                  child: Row(children: [
+                    Icon(ic('bell'), color: kTeal),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(t('push_enable'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Text(Push.status == 'on' ? t('push_on') : '', style: const TextStyle(color: kGood, fontWeight: FontWeight.w700)),
+                  ])),
               secTitle(t('data_backup')),
               Panel(
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DataScreen())),

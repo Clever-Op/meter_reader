@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'logic.dart';
 import 'models.dart';
+import 'push.dart';
 
 final ValueNotifier<String> langNotifier = ValueNotifier<String>('ar');
 
@@ -329,6 +330,7 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await Push.unregister(this);
     await cloud.clear();
     me = null;
     business = null;
@@ -413,6 +415,7 @@ class Store extends ChangeNotifier {
         }
       }
       lastSync = DateTime.now();
+      if (isOwner && !isAdmin) Push.register(this);
       await _saveCache();
       return null;
     } catch (e) {

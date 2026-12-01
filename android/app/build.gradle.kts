@@ -56,6 +56,11 @@ android {
     }
 }
 
+// Firebase is only wired in when google-services.json is present (CI writes it from a secret).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 flutter {
     source = "../.."
 }
