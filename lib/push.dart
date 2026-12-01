@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'store.dart';
 
 /// Push notifications through Firebase Cloud Messaging.
@@ -10,11 +11,30 @@ class Push {
   static String? token;
   static String status = 'off'; // off | no_config | denied | on
 
+  static final _local = FlutterLocalNotificationsPlugin();
+  static const _channel = AndroidNotificationChannel('alerts', 'تنبيهات CleverOp',
+      description: 'تنبيهات المازوت والعلب والاشتراك', importance: Importance.high);
+
   static Future<bool> _init() async {
     if (ready) return true;
     if (kIsWeb) return false;
     try {
       await Firebase.initializeApp();
+      await _local.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_channel);
+      FirebaseMessaging.onMessage.listen((m) {
+        final n = m.notification;
+        if (n == null) return;
+        _local.show(
+          m.hashCode,
+          n.title,
+          n.body,
+          NotificationDetails(
+            android: AndroidNotificationDetails(_channel.id, _channel.name,
+                channelDescription: _channel.description, importance: Importance.high, priority: Priority.high),
+          ),
+        );
+      });
       ready = true;
     } catch (_) {
       status = 'no_config';
