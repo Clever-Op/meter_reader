@@ -273,7 +273,7 @@ class _NewBusinessState extends State<NewBusiness> {
                 onPressed: busy
                     ? null
                     : () async {
-                        if (name.text.trim().isEmpty || user.text.trim().isEmpty || pass.text.length < 6) {
+                        if (name.text.trim().isEmpty || user.text.trim().isEmpty || pass.text.length < 8) {
                           toast(context, t('e_fill'));
                           return;
                         }
