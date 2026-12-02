@@ -11,11 +11,12 @@ class InvoiceData {
     this.meter = '', this.box = '', this.amps = '', this.rows = const [], required this.total,
     this.totalAlt = '', this.balanceLabel = '', this.balance = '', this.balanceBad = false,
     this.phones = '', this.note = '', this.logoBase64 = '', this.titleLabel = 'فاتورة', this.monthLabel = 'عن شهر',
-    this.printLabel = 'تاريخ الطباعة', this.totalLabel = 'المجموع', this.meterLabel = 'العداد', this.boxLabel = 'العلبة', this.ampsLabel = 'أمبير',
+    this.photo, this.printLabel = 'تاريخ الطباعة', this.totalLabel = 'المجموع', this.meterLabel = 'العداد', this.boxLabel = 'العلبة', this.ampsLabel = 'أمبير',
   });
   final String business, forMonth, printDate, name, meter, box, amps, total, totalAlt, balanceLabel, balance, phones, note, logoBase64;
   final String titleLabel, monthLabel, printLabel, totalLabel, meterLabel, boxLabel, ampsLabel;
   final bool balanceBad;
+  final Uint8List? photo;
   final List<(String, String)> rows; // label, value
 }
 
@@ -93,6 +94,9 @@ Future<Uint8List> buildInvoicePdf(InvoiceData d, InvoiceSize size, {pw.ThemeData
             pw.Expanded(child: txt(d.balanceLabel, bold: true, color: d.balanceBad ? PdfColor.fromHex('#B3261E') : PdfColor.fromHex('#1B7F4B'))),
             if (d.balance.isNotEmpty) txt(d.balance, bold: true, color: PdfColor.fromHex('#B3261E'), align: pw.TextAlign.left),
           ])),
+      if (d.photo != null) pw.Padding(
+          padding: pw.EdgeInsets.fromLTRB(small ? 8 : 14, 6, small ? 8 : 14, 0),
+          child: pw.Center(child: pw.Container(height: small ? 70 : 110, child: pw.Image(pw.MemoryImage(d.photo!), fit: pw.BoxFit.contain)))),
       if (d.phones.isNotEmpty || d.note.isNotEmpty) pw.Padding(
           padding: pw.EdgeInsets.only(top: small ? 10 : 18),
           child: pw.Container(

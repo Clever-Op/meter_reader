@@ -646,6 +646,24 @@ class Store extends ChangeNotifier {
   Future<String?> resetPassword(String id, String p) async =>
       _w(await cloud.rpc('set_user_password', {'p_user': id, 'p_password': p}));
 
+  String get webBase => prefs.getString('web_base') ?? '';
+  Future<void> setWebBase(String v) async {
+    var s = v.trim();
+    if (s.isNotEmpty && !s.startsWith('http')) s = 'https://$s';
+    while (s.endsWith('/')) {
+      s = s.substring(0, s.length - 1);
+    }
+    await prefs.setString('web_base', s);
+  }
+
+  /// Returns the private bill token for a customer (creates it once), or null on failure.
+  Future<String?> customerLink(String customerId) async {
+    final r = await cloud.rpc('create_customer_link', {'p_customer': customerId});
+    return r.ok && r.body is String ? r.body as String : null;
+  }
+
+  Future<bool> revokeLink(String customerId) async => (await cloud.rpc('revoke_customer_link', {'p_customer': customerId})).ok;
+
   Future<String?> deleteReader(String id) async {
     final e = await _w(await cloud.rpc('delete_reader', {'p_user': id}));
     if (e == null) await sync();

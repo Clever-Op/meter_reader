@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'platform/download_stub.dart' if (dart.library.js_interop) 'platform/download_web.dart';
@@ -40,6 +41,19 @@ class InvoiceScreen extends StatefulWidget {
 class _InvoiceState extends State<InvoiceScreen> {
   final key = GlobalKey();
   bool busy = false;
+  Uint8List? photo;
+  bool showPhoto = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.r.photoPath;
+    if (p != null && p.isNotEmpty && !widget.c.flat) {
+      S.cloud.download(p).then((b) {
+        if (mounted && b != null) setState(() => photo = b);
+      });
+    }
+  }
 
   Future<void> share() async {
     setState(() => busy = true);
@@ -58,7 +72,7 @@ class _InvoiceState extends State<InvoiceScreen> {
   Future<void> pdf(InvoiceSize size, {bool print = false}) async {
     setState(() => busy = true);
     try {
-      final bytes = await buildInvoicePdf(invoiceData(widget.c, widget.r), size);
+      final bytes = await buildInvoicePdf(invoiceData(widget.c, widget.r, photo: showPhoto ? photo : null), size);
       final name = 'invoice-${widget.c.meterNo.isEmpty ? widget.c.id.substring(0, 6) : widget.c.meterNo}-${size == InvoiceSize.a5 ? 'a5' : '80mm'}.pdf';
       if (print) {
         await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
@@ -77,7 +91,8 @@ class _InvoiceState extends State<InvoiceScreen> {
         child: Scaffold(
           appBar: AppBar(title: Text(t('invoice'))),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-            RepaintBoundary(key: key, child: InvoiceCard(widget.c, widget.r)),
+            RepaintBoundary(key: key, child: InvoiceCard(widget.c, widget.r, photo: showPhoto ? photo : null)),
+            if (photo != null) SwitchListTile(contentPadding: EdgeInsets.zero, value: showPhoto, onChanged: (v) => setState(() => showPhoto = v), title: Text(t('show_photo'), style: const TextStyle(fontSize: 14.5))),
             const SizedBox(height: 14),
             FilledButton.icon(onPressed: busy ? null : share, icon: Icon(ic('share'), size: 20), label: Text(t('share_invoice'))),
             const SizedBox(height: 8),
@@ -93,7 +108,7 @@ class _InvoiceState extends State<InvoiceScreen> {
       );
 }
 
-InvoiceData invoiceData(Customer c, ReadingRec r) {
+InvoiceData invoiceData(Customer c, ReadingRec r, {Uint8List? photo}) {
   final dec = S.settings.decimals;
   final fee = r.total + r.discount - r.kwh * r.price - r.ampCharge;
   final bal = c.balance;
@@ -124,6 +139,7 @@ InvoiceData invoiceData(Customer c, ReadingRec r) {
     balanceLabel: bal > 0.005 ? ta('balance') : ta('all_paid'),
     balance: bal > 0.005 ? mnyBase(bal) : '',
     balanceBad: bal > 0.005,
+    photo: photo,
     phones: invoicePhones(),
     note: invoiceNote(),
     logoBase64: S.business?.logo ?? '',
@@ -144,7 +160,8 @@ String invoicePhones() {
 String invoiceNote() => (S.settings.invoiceNote ?? defaultFooterAr).trim();
 
 class InvoiceCard extends StatelessWidget {
-  const InvoiceCard(this.c, this.r, {super.key});
+  const InvoiceCard(this.c, this.r, {super.key, this.photo});
+  final Uint8List? photo;
   final Customer c;
   final ReadingRec r;
   @override
@@ -219,6 +236,7 @@ class InvoiceCard extends StatelessWidget {
                     Expanded(child: Text(bal > 0.005 ? ta('balance') : ta('all_paid'), style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.005 ? kBad : kGood))),
                     if (bal > 0.005) Text(mnyBase(bal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kBad)),
                   ])),
+              if (photo != null) Padding(padding: const EdgeInsets.only(top: 12), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(photo!, height: 130, fit: BoxFit.cover))),
               if (invoicePhones().isNotEmpty || invoiceNote().isNotEmpty) ...[
                 const Divider(height: 26),
                 if (invoicePhones().isNotEmpty) Text(invoicePhones(), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),

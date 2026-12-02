@@ -130,6 +130,32 @@ class Cloud {
   Future<Resp> delete(String path) => _send('DELETE', path);
   Future<Resp> rpc(String fn, Map<String, dynamic> args) => _send('POST', '/rest/v1/rpc/$fn', body: args);
 
+  /// Meter photo bytes (private bucket, needs the signed-in session). Null when missing.
+  Future<Uint8List?> download(String path) async {
+    try {
+      Future<http.Response> go() => http.get(Uri.parse('$supabaseUrl/storage/v1/object/authenticated/meter-photos/$path'), headers: _h()).timeout(const Duration(seconds: 30));
+      var r = await go();
+      if (r.statusCode == 401 && await _refresh()) r = await go();
+      return r.statusCode == 200 && r.bodyBytes.isNotEmpty ? r.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Anonymous call: the private bill page. Only returns data for a live token.
+  static Future<Map<String, dynamic>?> publicBill(String token) async {
+    try {
+      final r = await http.post(Uri.parse('$supabaseUrl/rest/v1/rpc/public_bill'),
+          headers: {'apikey': supabaseAnonKey, 'Authorization': 'Bearer $supabaseAnonKey', 'Content-Type': 'application/json'},
+          body: jsonEncode({'p_token': token})).timeout(const Duration(seconds: 25));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      return j is Map ? Map<String, dynamic>.from(j) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> upload(String path, Uint8List bytes) async {
     final r = await _send('POST', '/storage/v1/object/meter-photos/$path',
         bytes: bytes, headers: {'Content-Type': 'image/jpeg', 'x-upsert': 'true'});

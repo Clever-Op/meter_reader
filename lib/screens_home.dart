@@ -258,6 +258,8 @@ class CustomerScreen extends StatelessWidget {
                     icon: Icon(ic('camera'), size: 20),
                     label: Text(t('new_reading'))),
                 if (S.isOwner && c.payments.isNotEmpty) ...[secTitle(t('payments_hist')), PaymentsList(c)],
+                if (!c.flat && c.readings.length >= 2) ...[secTitle(t('usage_chart')), _UsagePanel(c)],
+                if (S.isOwner) ...[const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => showPrivateLink(context, c), icon: Icon(ic('share'), size: 18), label: Text(t('private_link')))],
                 secTitle(t('history')),
                 if (c.readings.isEmpty) emptyState(ic('history'), t('no_readings')),
                 for (final r in c.readings)
@@ -280,6 +282,101 @@ class CustomerScreen extends StatelessWidget {
           );
         },
       );
+}
+
+class _UsagePanel extends StatelessWidget {
+  const _UsagePanel(this.c);
+  final Customer c;
+  @override
+  Widget build(BuildContext context) {
+    final rs = c.readings.take(8).toList().reversed.toList();
+    final alert = usageAlert([for (final r in c.readings) r.kwh]);
+    return Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (alert != null)
+        Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(color: kWarn.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Row(children: [Icon(ic('alert'), size: 16, color: kWarn), const SizedBox(width: 8), Expanded(child: Text(t(alert == 'high' ? 'usage_high' : 'usage_low'), style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700, fontSize: 13.5)))])),
+      TrendChart(values: [for (final r in rs) r.kwh], labels: [for (final r in rs) '${r.date.month}/${r.date.day}'], height: 130),
+    ]));
+  }
+}
+
+String _linkUrl(String token) => '${S.webBase}/b/$token';
+
+Future<void> showPrivateLink(BuildContext context, Customer c) async {
+  await showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (_) => _LinkSheet(c));
+}
+
+class _LinkSheet extends StatefulWidget {
+  const _LinkSheet(this.c);
+  final Customer c;
+  @override
+  State<_LinkSheet> createState() => _LinkSheetState();
+}
+
+class _LinkSheetState extends State<_LinkSheet> {
+  late final site = TextEditingController(text: S.webBase);
+  String? token;
+  bool busy = false, failed = false;
+
+  Future<void> make() async {
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    await S.setWebBase(site.text);
+    final tk = S.webBase.isEmpty ? null : await S.customerLink(widget.c.id);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      token = tk;
+      failed = tk == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final url = token == null ? '' : _linkUrl(token!);
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).viewPadding.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t('private_link'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(t('link_note'), style: const TextStyle(color: kMuted, fontSize: 13.5, height: 1.5)),
+          const SizedBox(height: 12),
+          TextField(controller: site, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: t('link_site'), hintText: t('link_site_hint'))),
+          const SizedBox(height: 10),
+          if (token == null) FilledButton(onPressed: busy ? null : make, child: Text(busy ? '...' : t('private_link'))),
+          if (failed) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('link_fail'), style: const TextStyle(color: kBad))),
+          if (token != null) ...[
+            SelectableText(url, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: () => copyText(context, url), icon: Icon(ic('file'), size: 18), label: Text(t('link_copy'))),
+            if (c.phone.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(onPressed: () => openWa(context, c, '${c.name}\n$url'), icon: Icon(ic('send'), size: 18), label: Text(t('link_send'))),
+            ],
+            const SizedBox(height: 8),
+            TextButton(
+                onPressed: () async {
+                  final nav = Navigator.of(context);
+                  final ok = await S.revokeLink(c.id);
+                  if (!context.mounted) return;
+                  toast(context, ok ? t('link_revoked') : t('link_fail'));
+                  if (ok) nav.pop();
+                },
+                child: Text(t('link_revoke'), style: const TextStyle(color: kBad))),
+          ],
+        ]),
+      ),
+    );
+  }
 }
 
 class BillSheet extends StatelessWidget {

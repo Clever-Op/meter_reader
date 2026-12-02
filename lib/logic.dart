@@ -317,3 +317,16 @@ double applyDiscounts(double subtotal, List<Disc> ds) {
   }
   return x;
 }
+
+/// Flags a reading that is far from the customer's own recent usage. Returns 'high', 'low' or null.
+/// Needs at least 3 earlier readings. Flat subscribers never alert.
+String? usageAlert(List<double> newestFirstKwh) {
+  if (newestFirstKwh.length < 4) return null;
+  final cur = newestFirstKwh.first;
+  final prev = newestFirstKwh.skip(1).take(6).toList();
+  final avg = prev.fold(0.0, (a, b) => a + b) / prev.length;
+  if (avg < 5) return null;
+  if (cur > avg * 1.8) return 'high';
+  if (cur < avg * 0.35) return 'low';
+  return null;
+}

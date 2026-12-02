@@ -8,6 +8,7 @@ import 'autosync.dart';
 import 'screens_admin.dart';
 import 'screens_auth.dart';
 import 'screens_home.dart';
+import 'screens_public.dart';
 import 'store.dart';
 import 'ui.dart';
 
@@ -15,7 +16,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final p = await SharedPreferences.getInstance();
   S = Store(p);
+  final pub = kIsWeb && publicBillToken(Uri.base) != null;
   runApp(const MeterApp());
+  if (pub) return;
   AutoSync.start();
   if (S.cloud.hasSession) S.sync();
 }
@@ -43,7 +46,7 @@ class MeterApp extends StatelessWidget {
                 child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewPadding.bottom), child: child));
             return kIsWeb ? IdleGuard(child: body) : body;
           },
-          home: const Root(),
+          home: kIsWeb && publicBillToken(Uri.base) != null ? PublicBillScreen(publicBillToken(Uri.base)!) : const Root(),
         ),
       );
 }
