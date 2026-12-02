@@ -259,6 +259,7 @@ final Map<String, (IconData, IconData)> _icons = {
   'download': (PhosphorIconsRegular.downloadSimple, PhosphorIconsBold.downloadSimple),
   'upload': (PhosphorIconsRegular.uploadSimple, PhosphorIconsBold.uploadSimple),
   'file': (PhosphorIconsRegular.fileText, PhosphorIconsFill.fileText),
+  'printer': (PhosphorIconsRegular.printer, PhosphorIconsFill.printer),
   'shield': (PhosphorIconsRegular.shieldCheck, PhosphorIconsFill.shieldCheck),
   'coins': (PhosphorIconsRegular.coins, PhosphorIconsFill.coins),
 };

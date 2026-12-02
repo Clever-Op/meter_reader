@@ -25,6 +25,8 @@ class _SettingsTabState extends State<SettingsTab> {
   late final tankAl = TextEditingController(text: _s(S.settings.tankAlert));
   late final tplAr = TextEditingController(text: S.settings.tplAr ?? defaultTplAr);
   late final tplEn = TextEditingController(text: S.settings.tplEn ?? defaultTplEn);
+  late final footPhone = TextEditingController(text: S.settings.invoicePhone ?? '');
+  late final footNote = TextEditingController(text: S.settings.invoiceNote ?? defaultFooterAr);
   bool busy = false;
   late final bizName = TextEditingController(text: S.business?.name ?? '');
 
@@ -64,6 +66,8 @@ class _SettingsTabState extends State<SettingsTab> {
     S.settings.tankAlert = parseNum(tankAl.text) ?? 0;
     final rt = parseNum(rate.text);
     if (rt != null && rt > 0) S.settings.lbpRate = rt;
+    S.settings.invoicePhone = footPhone.text.trim();
+    S.settings.invoiceNote = footNote.text.trim() == defaultFooterAr ? null : footNote.text.trim();
     S.settings.tplAr = tplAr.text.trim() == defaultTplAr ? null : tplAr.text;
     S.settings.tplEn = tplEn.text.trim() == defaultTplEn ? null : tplEn.text;
     final e = await S.pushSettings();
@@ -185,6 +189,11 @@ class _SettingsTabState extends State<SettingsTab> {
                   S.pushSettings();
                 },
               ),
+              const SizedBox(height: 12),
+              secTitle(t('invoice_footer')),
+              Fld(footPhone, t('footer_phones')),
+              Fld(footNote, t('footer_note'), lines: 3),
+              Text(t('footer_hint'), style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5)),
               const SizedBox(height: 12),
               Fld(tplAr, t('tpl_ar'), lines: 8),
               Fld(tplEn, t('tpl_en'), lines: 8),

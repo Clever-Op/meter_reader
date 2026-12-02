@@ -73,6 +73,7 @@ class Settings {
   String? tplAr, tplEn;
   double lbpRate, ampPrice, tankOpening, kwhPerLiter, tankAlert;
   bool showBoth;
+  String? invoicePhone, invoiceNote;
   Settings({this.price = 0.35, this.fee = 0, this.usd = true, this.decimals = 0, this.billLang = 'ar', this.tplAr, this.tplEn,
       this.lbpRate = 90000, this.ampPrice = 0, this.showBoth = false, this.tankOpening = 0, this.kwhPerLiter = 3, this.tankAlert = 200});
   factory Settings.fromJson(Map j) => Settings(
@@ -80,12 +81,14 @@ class Settings {
       decimals: (j['decimals'] ?? 0) as int, billLang: j['bill_lang'] ?? 'ar',
       tplAr: j['tpl_ar'], tplEn: j['tpl_en'],
       lbpRate: j['lbp_rate'] == null ? 90000 : _d(j['lbp_rate']), ampPrice: _d(j['amp_price']), showBoth: j['show_both'] ?? false,
-      tankOpening: _d(j['tank_opening']), kwhPerLiter: j['kwh_per_liter'] == null ? 3 : _d(j['kwh_per_liter']), tankAlert: j['tank_alert'] == null ? 200 : _d(j['tank_alert']));
+      tankOpening: _d(j['tank_opening']), kwhPerLiter: j['kwh_per_liter'] == null ? 3 : _d(j['kwh_per_liter']), tankAlert: j['tank_alert'] == null ? 200 : _d(j['tank_alert']))
+    ..invoicePhone = j['invoice_phone']
+    ..invoiceNote = j['invoice_note'];
   Map<String, dynamic> toJson() => {
         'price': price, 'fee': fee, 'usd': usd, 'decimals': decimals,
         'bill_lang': billLang, 'tpl_ar': tplAr, 'tpl_en': tplEn,
         'lbp_rate': lbpRate, 'amp_price': ampPrice, 'show_both': showBoth,
-        'tank_opening': tankOpening, 'kwh_per_liter': kwhPerLiter, 'tank_alert': tankAlert,
+        'tank_opening': tankOpening, 'kwh_per_liter': kwhPerLiter, 'tank_alert': tankAlert, 'invoice_phone': invoicePhone, 'invoice_note': invoiceNote,
       };
 }
 

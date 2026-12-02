@@ -60,6 +60,9 @@ const defaultTplAr = '''مرحبا {name}،
 الرصيد المستحق: {balance}
 شكراً لك''';
 
+const defaultFooterAr = 'يرجى من زبائننا الكرام تسديد الفواتير قبل السابع من كل شهر لخدمتكم بشكل أفضل';
+const defaultFooterEn = 'Please pay your bill before the 7th of each month. Thank you.';
+
 const defaultTplEn = '''Hello {name},
 Generator bill dated {date}
 Previous reading: {prev}

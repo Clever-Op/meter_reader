@@ -7,7 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:printing/printing.dart';
 import 'logic.dart';
+import 'pdf_invoice.dart';
 import 'models.dart';
 import 'screens_pay.dart';
 import 'store.dart';
@@ -47,6 +49,22 @@ class _InvoiceState extends State<InvoiceScreen> {
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> pdf(InvoiceSize size, {bool print = false}) async {
+    setState(() => busy = true);
+    try {
+      final bytes = await buildInvoicePdf(invoiceData(widget.c, widget.r), size);
+      final name = 'invoice-${widget.c.meterNo.isEmpty ? widget.c.id.substring(0, 6) : widget.c.meterNo}-${size == InvoiceSize.a5 ? 'a5' : '80mm'}.pdf';
+      if (print) {
+        await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
+      } else {
+        await Printing.sharePdf(bytes: bytes, filename: name);
+      }
+    } catch (_) {
+      if (mounted) toast(context, t('e_generic'));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -56,10 +74,68 @@ class _InvoiceState extends State<InvoiceScreen> {
             RepaintBoundary(key: key, child: InvoiceCard(widget.c, widget.r)),
             const SizedBox(height: 14),
             FilledButton.icon(onPressed: busy ? null : share, icon: Icon(ic('share'), size: 20), label: Text(t('share_invoice'))),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => pdf(InvoiceSize.a5), icon: Icon(ic('file'), size: 18), label: const Text('PDF A5'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => pdf(InvoiceSize.roll80), icon: Icon(ic('file'), size: 18), label: const Text('PDF 80mm'))),
+            ]),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: busy ? null : () => pdf(InvoiceSize.a5, print: true), icon: Icon(ic('printer'), size: 18), label: Text(t('print'))),
           ]),
         ),
       );
 }
+
+InvoiceData invoiceData(Customer c, ReadingRec r) {
+  final dec = S.settings.decimals;
+  final fee = r.total + r.discount - r.kwh * r.price - r.ampCharge;
+  final bal = c.balance;
+  final box = S.boxes.where((b) => b.id == c.boxId).firstOrNull;
+  final isLatest = c.readings.isNotEmpty && c.readings.first.id == r.id;
+  final prevBal = bal - r.total;
+  return InvoiceData(
+    business: S.business?.name.isNotEmpty == true ? S.business!.name : ta('app'),
+    forMonth: DateFormat('yyyy-MM').format(r.date),
+    printDate: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+    name: c.name,
+    meter: c.meterNo,
+    box: box == null ? '' : [box.number, box.area].where((x) => x.isNotEmpty).join(' - '),
+    amps: c.amps > 0 ? fmtNum(c.amps, dec: 0) : '',
+    rows: [
+      if (!c.flat) (ta('previous'), fmtNum(r.previous, dec: dec)),
+      if (!c.flat) (ta('current'), fmtNum(r.value, dec: dec)),
+      if (!c.flat) ('kWh', fmtNum(r.kwh, dec: dec)),
+      if (!c.flat) (ta('price_kwh'), mnyBase(r.price)),
+      if (r.ampCharge > 0) (ta('amps'), mnyBase(r.ampCharge)),
+      if (fee > 0.0001) (ta('fee'), mnyBase(fee)),
+      if (r.discount > 0.0001) ('${ta('discount')}${r.discountNote.isEmpty ? '' : ' (${r.discountNote})'}', '-${mnyBase(r.discount)}'),
+      if (isLatest && prevBal.abs() > 0.005) (ta('prev_balance'), mnyBase(prevBal)),
+    ],
+    total: mnyBase(r.total),
+    totalAlt: mnyAlt(r.total),
+    totalLabel: ta('total'),
+    balanceLabel: bal > 0.005 ? ta('balance') : ta('all_paid'),
+    balance: bal > 0.005 ? mnyBase(bal) : '',
+    balanceBad: bal > 0.005,
+    phones: invoicePhones(),
+    note: invoiceNote(),
+    logoBase64: S.business?.logo ?? '',
+    titleLabel: ta('invoice'),
+    monthLabel: ta('for_month'),
+    printLabel: ta('print_date'),
+    meterLabel: ta('meter'),
+    boxLabel: ta('box'),
+    ampsLabel: ta('amps'),
+  );
+}
+
+String invoicePhones() {
+  final p = (S.settings.invoicePhone ?? '').trim();
+  return p.isEmpty ? '' : '${ta('inquiries')}: $p';
+}
+
+String invoiceNote() => (S.settings.invoiceNote ?? defaultFooterAr).trim();
 
 class InvoiceCard extends StatelessWidget {
   const InvoiceCard(this.c, this.r, {super.key});
@@ -137,6 +213,11 @@ class InvoiceCard extends StatelessWidget {
                     Expanded(child: Text(bal > 0.005 ? ta('balance') : ta('all_paid'), style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.005 ? kBad : kGood))),
                     if (bal > 0.005) Text(mnyBase(bal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kBad)),
                   ])),
+              if (invoicePhones().isNotEmpty || invoiceNote().isNotEmpty) ...[
+                const Divider(height: 26),
+                if (invoicePhones().isNotEmpty) Text(invoicePhones(), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                if (invoiceNote().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(invoiceNote(), textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5))),
+              ],
             ])),
       ]),
     ));
