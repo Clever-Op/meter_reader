@@ -84,7 +84,7 @@ class _PublicBillState extends State<PublicBillScreen> {
                 Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_day(r['taken_at']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (!flat) Text('${fmtNum(_n(r['previous']), dec: 0)} ← ${fmtNum(_n(r['value']), dec: 0)}  ·  ${fmtNum(_n(r['kwh']), dec: 0)} kWh', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                  if (!flat) Text('${fmtNum(_n(r['previous']), dec: 0)} إلى ${fmtNum(_n(r['value']), dec: 0)}  ·  ${fmtNum(_n(r['kwh']), dec: 0)} kWh', style: const TextStyle(color: kMuted, fontSize: 13.5)),
                 ])),
                 Text(_m(_n(r['total'])), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kTeal)),
               ])),
