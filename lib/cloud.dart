@@ -123,8 +123,8 @@ class Cloud {
   }
 
   Future<Resp> get(String path) => _send('GET', path);
-  Future<Resp> post(String path, Object body, {bool merge = false}) => _send('POST', path,
-      body: body, headers: {'Prefer': merge ? 'resolution=merge-duplicates,return=minimal' : 'return=minimal'});
+  Future<Resp> post(String path, Object body, {bool merge = false, bool ignore = false}) => _send('POST', path,
+      body: body, headers: {'Prefer': ignore ? 'resolution=ignore-duplicates,return=minimal' : merge ? 'resolution=merge-duplicates,return=minimal' : 'return=minimal'});
   Future<Resp> patch(String path, Object body) =>
       _send('PATCH', path, body: body, headers: {'Prefer': 'return=minimal'});
   Future<Resp> delete(String path) => _send('DELETE', path);

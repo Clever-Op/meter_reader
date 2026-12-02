@@ -241,9 +241,20 @@ class Store extends ChangeNotifier {
   /// Owner correction of a reading. Only the newest reading of a customer can be
   /// edited, so older bills never go out of sync. Every change is logged.
   Future<String?> editReading(Customer c, ReadingRec r, double value) async {
-    final kwh = value - r.previous < 0 ? 0.0 : value - r.previous;
-    final total = kwh * r.price + r.ampCharge + settings.fee;
-    final e = await _w(await cloud.patch('/rest/v1/readings?id=eq.${r.id}', {'value': value, 'kwh': kwh, 'total': total}));
+    // Fixed (flat) subscribers keep their amount; others are recalculated with the same fee, amp charge and discounts.
+    final kwh = c.flat ? r.kwh : (value - r.previous < 0 ? 0.0 : value - r.previous);
+    var total = r.total, disc = r.discount;
+    if (!c.flat) {
+      final fee = (r.total + r.discount) - r.kwh * r.price - r.ampCharge;
+      final sub = kwh * r.price + r.ampCharge + (fee.abs() < 0.0001 ? 0.0 : fee);
+      if (r.discounts.isNotEmpty) {
+        total = applyDiscounts(sub, [for (final d in r.discounts) Disc(d['p'] == true, (d['v'] as num).toDouble())]);
+      } else {
+        total = sub - r.discount < 0 ? 0.0 : sub - r.discount;
+      }
+      disc = sub - total;
+    }
+    final e = await _w(await cloud.patch('/rest/v1/readings?id=eq.${r.id}', {'value': value, 'kwh': kwh, 'total': total, 'discount': disc}));
     if (e == null) {
       await audit('edit', 'reading', r.id, {'customer': c.name, 'old_value': r.value, 'new_value': value, 'old_total': r.total, 'new_total': total});
       await sync();
@@ -444,7 +455,8 @@ class Store extends ChangeNotifier {
         }
       }
       rd['owner_id'] = me?.ownerId;
-      final r = await cloud.post('/rest/v1/readings?on_conflict=id', rd, merge: true);
+      // ignore-duplicates: a re-sent reading (lost answer, restart) never makes a second bill or overwrites an owner's edit
+      final r = await cloud.post('/rest/v1/readings?on_conflict=id', rd, ignore: true);
       if (!r.ok && (r.status == 0 || r.status == 401 || r.status == 403 || r.status >= 500)) {
         rest.add(q); // keep: offline, suspended or server trouble
       }
@@ -495,7 +507,8 @@ class Store extends ChangeNotifier {
     final path = photoFile == null ? null : '${me!.ownerId}/${c.id}/$id.jpg';
     final rec = ReadingRec(
         id: id, customerId: c.id, readerId: me!.id, date: DateTime.now(), value: value,
-        previous: prev, kwh: kwh, price: price, total: total, ampCharge: amp, discount: sub - total, discountNote: dnote, photoPath: path, pending: true);
+        previous: prev, kwh: kwh, price: price, total: total, ampCharge: amp, discount: sub - total, discountNote: dnote, photoPath: path, pending: true,
+        discounts: [for (final d in discounts) if (d.v > 0) {'p': d.pct, 'v': d.v}]);
     queue.add({'reading': rec.toJson(), 'photo': photoFile});
     await _saveQueue();
     c.readings.insert(0, rec);

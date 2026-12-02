@@ -3,6 +3,7 @@ import 'package:meterreader/logic.dart';
 import 'package:meterreader/models.dart';
 
 void main() {
+  recalcTests();
   discountTests();
   test('template fills known keys and keeps unknown', () {
     expect(fillTemplate('Hi {name} {x}', {'name': 'Ali'}), 'Hi Ali {x}');
@@ -120,5 +121,29 @@ void discountTests() {
     test('never below zero', () {
       expect(applyDiscounts(5, [Disc(false, 50)]), 0);
     });
+  });
+}
+
+void recalcTests() {
+  // Mirrors the server function reading_recalc (supabase/tests/readings_fix_test.sql uses the same numbers).
+  double recalc(double price, double amp, double total, double disc, double kwhOld, double kwhNew, List<Disc> ds) {
+    final fee = (total + disc) - kwhOld * price - amp;
+    final sub = kwhNew * price + amp + (fee.abs() < 0.0001 ? 0.0 : fee);
+    return ds.isEmpty ? (sub - disc < 0 ? 0.0 : sub - disc) : applyDiscounts(sub, ds);
+  }
+
+  group('bill recalculation after previous is corrected', () {
+    test('per-amp + fee + fixed discount', () => expect(recalc(1000, 300, 16950, 400, 17, 10, [Disc(false, 400)]), 9950));
+    test('percent discount', () => expect(recalc(1000, 300, 22815, 2535, 25, 20, [Disc(true, 10)]), closeTo(18315, 0.001)));
+    test('stacked fixed then percent', () => expect(recalc(1000, 300, 25965, 3385, 29, 20, [Disc(false, 500), Disc(true, 10)]), closeTo(17865, 0.001)));
+    test('old row without discount list keeps the amount', () => expect(recalc(1000, 0, 14950, 100, 15, 20, []), 19950));
+  });
+
+  test('reading json keeps discounts', () {
+    final r = ReadingRec(id: 'a', customerId: 'c', date: DateTime(2026, 1, 1), value: 10, previous: 0, kwh: 10, price: 1, total: 9, discounts: [{'p': true, 'v': 10}], adjusted: true);
+    final j = r.toJson();
+    final back = ReadingRec.fromJson(j);
+    expect(back.discounts.first['v'], 10);
+    expect(back.adjusted, true);
   });
 }
