@@ -431,7 +431,7 @@ class Store extends ChangeNotifier {
         }
       }
       lastSync = DateTime.now();
-      if (isOwner && !isAdmin) Push.register(this);
+      if (isOwner || isAdmin) Push.register(this);
       await _saveCache();
       return null;
     } catch (e) {
@@ -629,10 +629,21 @@ class Store extends ChangeNotifier {
     return e;
   }
 
-  Future<String?> adminRenew(String id, int days, double? amount, String note) async {
-    final e = await _w(await cloud.rpc('admin_renew', {'p_business': id, 'p_days': days, 'p_amount': amount, 'p_note': note}));
+  Future<String?> adminRenew(String id, int days, double? amount, String note, {String method = 'cash', String currency = 'USD'}) async {
+    final e = await _w(await cloud.rpc('admin_renew', {'p_business': id, 'p_days': days, 'p_amount': amount, 'p_note': note, 'p_method': method, 'p_currency': currency}));
     if (e == null) await sync();
     return e;
+  }
+
+  Future<String?> adminSetContact(String id, String phone, int grace) async {
+    final e = await _w(await cloud.rpc('admin_set_contact', {'p_business': id, 'p_phone': phone, 'p_grace': grace}));
+    if (e == null) await sync();
+    return e;
+  }
+
+  Future<List<Renewal>> adminAllRenewals() async {
+    final r = await cloud.get('/rest/v1/business_renewals?select=*&order=created_at.desc&limit=2000');
+    return r.ok ? [for (final x in r.body as List) Renewal.fromJson(x)] : [];
   }
 
   Future<String?> adminSetPlan(String id, String plan, int max, int trialDays) async {

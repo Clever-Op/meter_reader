@@ -29,6 +29,8 @@ class Business {
   final DateTime? lastReading;
   String plan = 'standard';
   String logo = '';
+  int graceDays = 0;
+  String phone = '';
   int? maxCustomers;
   DateTime? trialEnds;
   Business(this.id, this.code, this.name, this.status, this.notes, this.expiresAt, this.createdAt,
@@ -44,6 +46,8 @@ class Business {
       paidTotal: _d(j['paid_total']),
       lastReading: j['last_reading'] == null ? null : _t(j['last_reading']))
     ..logo = (j['logo'] ?? '') as String
+    ..graceDays = (j['grace_days'] ?? 0) as int
+    ..phone = (j['phone'] ?? '') as String
     ..plan = j['plan'] ?? 'standard'
     ..maxCustomers = j['max_customers'] as int?
     ..trialEnds = j['trial_ends'] == null ? null : _t(j['trial_ends']);
@@ -51,9 +55,12 @@ class Business {
         'id': id, 'code': code, 'name': name, 'status': status, 'notes': notes,
         'expires_at': expiresAt?.toUtc().toIso8601String(),
         'created_at': createdAt?.toUtc().toIso8601String(),
-        'logo': logo, 'plan': plan, 'max_customers': maxCustomers, 'trial_ends': trialEnds?.toUtc().toIso8601String(),
+        'logo': logo, 'grace_days': graceDays, 'phone': phone, 'plan': plan, 'max_customers': maxCustomers, 'trial_ends': trialEnds?.toUtc().toIso8601String(),
       };
-  bool get expired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
+  /// Past the expiry date AND past the grace days (same rule as the server).
+  bool get expired => expiresAt != null && expiresAt!.add(Duration(days: graceDays)).isBefore(DateTime.now());
+  /// Expiry date passed but still inside the grace days.
+  bool get inGrace => expiresAt != null && expiresAt!.isBefore(DateTime.now()) && !expired;
   bool get usable => status == 'active' && !expired;
   int? get daysLeft => expiresAt?.difference(DateTime.now()).inDays;
 }
@@ -188,9 +195,10 @@ class Renewal {
   final double? amount;
   final String note;
   final DateTime at;
-  Renewal(this.days, this.amount, this.note, this.at);
-  factory Renewal.fromJson(Map j) =>
-      Renewal(j['days'], j['amount'] == null ? null : _d(j['amount']), j['note'] ?? '', _t(j['created_at']));
+  final String method, currency, businessId;
+  Renewal(this.days, this.amount, this.note, this.at, {this.method = 'cash', this.currency = 'USD', this.businessId = ''});
+  factory Renewal.fromJson(Map j) => Renewal(j['days'], j['amount'] == null ? null : _d(j['amount']), j['note'] ?? '', _t(j['created_at']),
+      method: j['method'] ?? 'cash', currency: j['currency'] ?? 'USD', businessId: j['business_id'] ?? '');
 }
 
 class Closing {

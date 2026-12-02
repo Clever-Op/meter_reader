@@ -48,7 +48,7 @@ class Push {
   /// [ask] shows the system permission prompt. Without it, only registers when already allowed.
   static Future<void> register(Store s, {bool ask = false}) async {
     try {
-      if (!s.isOwner || s.me == null) return;
+      if (s.me == null || !(s.isOwner || s.isAdmin)) return;
       if (!await _init()) return;
       final m = FirebaseMessaging.instance;
       var p = await m.getNotificationSettings();

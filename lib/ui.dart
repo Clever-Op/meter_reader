@@ -225,6 +225,7 @@ final Map<String, (IconData, IconData)> _icons = {
   'cog': (PhosphorIconsRegular.slidersHorizontal, PhosphorIconsFill.slidersHorizontal),
   'camera': (PhosphorIconsRegular.camera, PhosphorIconsFill.camera),
   'bell': (PhosphorIconsRegular.bell, PhosphorIconsFill.bell),
+  'search': (PhosphorIconsRegular.magnifyingGlass, PhosphorIconsBold.magnifyingGlass),
   'plus': (PhosphorIconsBold.plus, PhosphorIconsBold.plus),
   'building': (PhosphorIconsRegular.buildings, PhosphorIconsFill.buildings),
   'receipt': (PhosphorIconsRegular.receipt, PhosphorIconsFill.receipt),
