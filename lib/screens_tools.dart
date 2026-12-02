@@ -70,6 +70,10 @@ class InvoiceCard extends StatelessWidget {
     final dec = S.settings.decimals;
     final fee = r.total + r.discount - r.kwh * r.price - r.ampCharge;
     final bal = c.balance;
+    final box = S.boxes.where((b) => b.id == c.boxId).firstOrNull;
+    final boxLabel = box == null ? '' : [box.number, box.area].where((x) => x.isNotEmpty).join(' - ');
+    final isLatest = c.readings.isNotEmpty && c.readings.first.id == r.id;
+    final prevBal = bal - r.total;
     Widget row(String k, String v, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
@@ -95,26 +99,34 @@ class InvoiceCard extends StatelessWidget {
                 Text(S.business?.name.isNotEmpty == true ? S.business!.name : ta('app'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                 Text(ta('invoice'), style: TextStyle(color: Colors.white.withValues(alpha: .65), fontSize: 13)),
               ])),
-              Text(DateFormat('yyyy-MM-dd').format(r.date), style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${ta('for_month')} ${DateFormat('yyyy-MM').format(r.date)}', style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 14, fontWeight: FontWeight.w700)),
+                Text('${ta('print_date')} ${DateFormat('yyyy-MM-dd').format(DateTime.now())}', style: TextStyle(color: Colors.white.withValues(alpha: .65), fontSize: 11.5)),
+              ]),
             ])),
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              if (c.meterNo.isNotEmpty) Text('${ta('meter')} ${c.meterNo}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+              Wrap(spacing: 14, children: [
+                if (c.meterNo.isNotEmpty) Text('${ta('meter')} ${c.meterNo}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                if (boxLabel.isNotEmpty) Text('${ta('box')} $boxLabel', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+                if (c.amps > 0) Text('${ta('amps')} ${fmtNum(c.amps, dec: 0)}', style: const TextStyle(color: kMuted, fontSize: 13.5)),
+              ]),
               const SizedBox(height: 10),
-              Center(child: Odo(fmtNum(r.value, dec: dec).replaceAll(',', ''), small: false)),
+              if (!c.flat) Center(child: Odo(fmtNum(r.value, dec: dec).replaceAll(',', ''), small: false)),
               const SizedBox(height: 6),
-              row(ta('previous'), fmtNum(r.previous, dec: dec)),
-              row(ta('current'), fmtNum(r.value, dec: dec)),
-              row('kWh', fmtNum(r.kwh, dec: dec)),
-              row(ta('price_kwh'), mnyBase(r.price)),
+              if (!c.flat) row(ta('previous'), fmtNum(r.previous, dec: dec)),
+              if (!c.flat) row(ta('current'), fmtNum(r.value, dec: dec)),
+              if (!c.flat) row('kWh', fmtNum(r.kwh, dec: dec)),
+              if (!c.flat) row(ta('price_kwh'), mnyBase(r.price)),
               if (r.ampCharge > 0) row(ta('amps'), mnyBase(r.ampCharge)),
               if (fee > 0.0001) row(ta('fee'), mnyBase(fee)),
               if (r.discount > 0.0001) row('${ta('discount')}${r.discountNote.isEmpty ? '' : ' (${r.discountNote})'}', '-${mnyBase(r.discount)}'),
               const Divider(height: 22),
               row(ta('total'), mnyBase(r.total), bold: true),
               if (mnyAlt(r.total).isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: Text(mnyAlt(r.total), style: const TextStyle(color: kMuted, fontSize: 13))),
+              if (isLatest && prevBal.abs() > 0.005) row(ta('prev_balance'), mnyBase(prevBal)),
               const SizedBox(height: 10),
               Container(
                   padding: const EdgeInsets.all(14),

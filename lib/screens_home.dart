@@ -176,8 +176,17 @@ class CustomersTab extends StatelessWidget {
 String billText(Customer c, ReadingRec r) {
   final s = S.settings;
   final ar = s.billLang == 'ar';
-  final tpl = ar ? (s.tplAr ?? defaultTplAr) : (s.tplEn ?? defaultTplEn);
+  var tpl = ar ? (s.tplAr ?? defaultTplAr) : (s.tplEn ?? defaultTplEn);
   final dec = s.decimals;
+  // the fee and discount are the ones saved on this bill, not today's settings
+  final fee = r.total + r.discount - r.kwh * r.price - r.ampCharge;
+  if (r.discount > 0.0001 && !tpl.contains('{discount}')) {
+    final lines = tpl.split('\n');
+    var at = lines.indexWhere((l) => l.contains('{fee}'));
+    if (at < 0) at = lines.indexWhere((l) => l.contains('{total}')) - 1;
+    lines.insert(at + 1 < 0 ? lines.length : at + 1, '${ar ? 'الخصم' : 'Discount'}: {discount}');
+    tpl = lines.join('\n');
+  }
   return fillTemplate(tpl, {
     'name': c.name,
     'date': DateFormat('yyyy-MM-dd').format(r.date),
@@ -186,7 +195,8 @@ String billText(Customer c, ReadingRec r) {
     'kwh': fmtNum(r.kwh, dec: dec),
     'price': mny(r.price).replaceAll('.00', ''),
     'balance': mny(c.balance),
-    'fee': mny(s.fee),
+    'fee': mny(fee > 0.0001 ? fee : 0),
+    'discount': '-${mny(r.discount)}',
     'total': mny(r.total),
   });
 }
@@ -292,7 +302,8 @@ class BillSheet extends StatelessWidget {
             Kv('kWh', fmtNum(r.kwh, dec: dec)),
             Kv(t('price_kwh'), mny(r.price)),
             if (r.ampCharge > 0) Kv(t('amps'), mny(r.ampCharge)),
-            Kv(t('fee'), mny(r.total - r.kwh * r.price - r.ampCharge)),
+            if (r.total + r.discount - r.kwh * r.price - r.ampCharge > 0.0001) Kv(t('fee'), mny(r.total + r.discount - r.kwh * r.price - r.ampCharge)),
+            if (r.discount > 0.0001) Kv(t('discount'), '-${mny(r.discount)}'),
             const Divider(),
             Kv(t('total'), mny(r.total), bold: true, color: kTeal),
             const SizedBox(height: 14),

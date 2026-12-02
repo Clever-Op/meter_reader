@@ -413,19 +413,19 @@ class Store extends ChangeNotifier {
         if (business != null && business!.usable) {
           final st = await cloud.get('/rest/v1/settings?select=*&owner_id=eq.${me!.ownerId}');
           if (st.ok && (st.body as List).isNotEmpty) settings = Settings.fromJson((st.body as List).first);
-          boxes = [for (final c in await _all('/rest/v1/boxes?select=*&order=number.asc')) BoxRec.fromJson(c)];
-          customers = [for (final c in await _all('/rest/v1/customers?select=*&order=name.asc')) Customer.fromJson(c)];
-          final rs = [for (final r in await _all('/rest/v1/readings?select=*&order=taken_at.desc')) ReadingRec.fromJson(r)];
+          boxes = [for (final c in await _all('/rest/v1/boxes?select=*&order=number.asc,id.asc')) BoxRec.fromJson(c)];
+          customers = [for (final c in await _all('/rest/v1/customers?select=*&order=name.asc,id.asc')) Customer.fromJson(c)];
+          final rs = [for (final r in await _all('/rest/v1/readings?select=*&order=taken_at.desc,id.asc')) ReadingRec.fromJson(r)];
           _attach(rs);
-          readers = [for (final p in await _all('/rest/v1/profiles?select=*&role=eq.reader&order=username.asc')) Profile.fromJson(p)];
+          readers = [for (final p in await _all('/rest/v1/profiles?select=*&role=eq.reader&order=username.asc,id.asc')) Profile.fromJson(p)];
           if (isOwner) {
-            fuel = [for (final f in await _all('/rest/v1/fuel_purchases?select=*&order=bought_at.desc')) FuelRec.fromJson(f)];
-            expenses = [for (final f in await _all('/rest/v1/expenses?select=*&order=spent_at.desc')) ExpenseRec.fromJson(f)];
+            fuel = [for (final f in await _all('/rest/v1/fuel_purchases?select=*&order=bought_at.desc,id.asc')) FuelRec.fromJson(f)];
+            expenses = [for (final f in await _all('/rest/v1/expenses?select=*&order=spent_at.desc,id.asc')) ExpenseRec.fromJson(f)];
           }
           if (isOwner) {
-            payments = [for (final f in await _all('/rest/v1/payments?select=*&order=paid_at.desc')) Payment.fromJson(f)];
+            payments = [for (final f in await _all('/rest/v1/payments?select=*&order=paid_at.desc,id.asc')) Payment.fromJson(f)];
             _attachPay();
-            closings = [for (final f in await _all('/rest/v1/month_closings?select=*&order=month.desc')) Closing.fromJson(f)];
+            closings = [for (final f in await _all('/rest/v1/month_closings?select=*&order=month.desc,id.asc')) Closing.fromJson(f)];
           }
           _applyQueue();
         }
@@ -457,8 +457,9 @@ class Store extends ChangeNotifier {
       rd['owner_id'] = me?.ownerId;
       // ignore-duplicates: a re-sent reading (lost answer, restart) never makes a second bill or overwrites an owner's edit
       final r = await cloud.post('/rest/v1/readings?on_conflict=id', rd, ignore: true);
-      if (!r.ok && (r.status == 0 || r.status == 401 || r.status == 403 || r.status >= 500)) {
-        rest.add(q); // keep: offline, suspended or server trouble
+      // keep everything except a reading whose customer no longer exists (409): a bill is never thrown away
+      if (!r.ok && r.status != 409) {
+        rest.add(q);
       }
     }
     queue = rest;
