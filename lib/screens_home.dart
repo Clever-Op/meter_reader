@@ -41,6 +41,27 @@ class _HomeShellState extends State<HomeShell> {
       ('cog', t('settings')),
     ];
     if (i >= pages.length) i = 0;
+    final wide = kIsWeb && MediaQuery.of(context).size.width >= 900;
+    if (wide) {
+      // laptop: side rail and a centred content column
+      return Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          body: SafeArea(
+            child: Row(children: [
+              NavigationRail(
+                selectedIndex: i,
+                onDestinationSelected: (v) => setState(() => i = v),
+                labelType: NavigationRailLabelType.all,
+                destinations: [for (final d in dests) NavigationRailDestination(icon: Icon(ic(d.$1)), label: Text(d.$2))],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000), child: IndexedStack(index: i, children: pages)))),
+            ]),
+          ),
+        ),
+      );
+    }
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
@@ -424,7 +445,7 @@ class _ReadingState extends State<ReadingScreen> {
                       Text(t('snap_hint'), style: const TextStyle(color: kMuted)),
                     ])))),
           const SizedBox(height: 10),
-          Row(children: [
+          if (!kIsWeb) Row(children: [
             Expanded(child: FilledButton.icon(onPressed: busy ? null : () => pick(ImageSource.camera), icon: Icon(ic('camera'), size: 18), label: Text(t('camera')))),
             const SizedBox(width: 10),
             Expanded(child: OutlinedButton.icon(onPressed: busy ? null : () => pick(ImageSource.gallery), icon: Icon(ic('image'), size: 18), label: Text(t('gallery')))),
@@ -482,7 +503,7 @@ class _ReadingState extends State<ReadingScreen> {
                   ? null
                   : () async {
                       if (low && !await confirm(context, t('lower_confirm'), ok: t('save'))) return;
-                      await S.saveReading(c, v, photoFile: photo, discounts: ds);
+                      await S.saveReading(c, v, photoFile: kIsWeb ? null : photo, discounts: ds);
                       if (!context.mounted) return;
                       final r = c.readings.first;
                       Navigator.pop(context);

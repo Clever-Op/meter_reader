@@ -314,7 +314,38 @@ class Store extends ChangeNotifier {
   Future<void> _saveQueue() => prefs.setString('queue', jsonEncode(queue));
 
   // ---------- auth ----------
+  /// Wrong-password lockout on this device: 5 failures, then 30s, 60s, 2 min ... up to 15 min.
+  int lockSecondsLeft() {
+    final until = prefs.getInt('lock_until') ?? 0;
+    final left = ((until - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
+    return left > 0 ? left : 0;
+  }
+
+  Future<void> _loginFailed() async {
+    final n = (prefs.getInt('fail_n') ?? 0) + 1;
+    await prefs.setInt('fail_n', n);
+    if (n >= 5) {
+      final secs = (30 * (1 << (n - 5).clamp(0, 5))).clamp(30, 900);
+      await prefs.setInt('lock_until', DateTime.now().millisecondsSinceEpoch + secs * 1000);
+    }
+  }
+
   Future<String?> login(String code, String user, String pass) async {
+    final lock = lockSecondsLeft();
+    if (lock > 0) return 'locked:$lock';
+    final r = await _tryLogin(code, user, pass);
+    if (r == 'bad_login') {
+      await _loginFailed();
+      final l = lockSecondsLeft();
+      if (l > 0) return 'locked:$l';
+    } else if (r == null) {
+      await prefs.remove('fail_n');
+      await prefs.remove('lock_until');
+    }
+    return r;
+  }
+
+  Future<String?> _tryLogin(String code, String user, String pass) async {
     try {
       return await _login(code, user, pass).timeout(const Duration(seconds: 40));
     } catch (_) {

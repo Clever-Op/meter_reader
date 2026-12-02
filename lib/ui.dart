@@ -74,6 +74,7 @@ String errText(String? e) {
   if (e == null) return '';
   if (e == 'net') return t('e_net');
   if (e == 'bad_login') return t('e_login');
+  if (e.startsWith('locked:')) return t('e_locked').replaceAll('{s}', e.substring(7));
   final m = {
     'username taken': 'e_taken', 'invalid username': 'e_username', 'password too short': 'e_pass',
     'business suspended': 'e_suspended', 'is closed': 'e_closed', 'customer limit': 'e_limit', 'not your user': 'e_generic',

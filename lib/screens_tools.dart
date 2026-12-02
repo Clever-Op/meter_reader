@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'platform/download_stub.dart' if (dart.library.js_interop) 'platform/download_web.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -16,6 +18,10 @@ import 'store.dart';
 import 'ui.dart';
 
 Future<void> shareBytes(BuildContext context, List<int> bytes, String name, {String? text}) async {
+  if (kIsWeb) {
+    await downloadBytes(bytes, name);
+    return;
+  }
   final dir = await getTemporaryDirectory();
   final f = File('${dir.path}/$name');
   await f.writeAsBytes(bytes, flush: true);
