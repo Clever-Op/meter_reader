@@ -74,7 +74,7 @@ class _PublicBillState extends State<PublicBillScreen> {
             ])),
             if (!flat && chart.length >= 2) ...[
               secTitle('الاستهلاك (كيلوواط)'),
-              Panel(child: TrendChart(values: [for (final r in chart) _n(r['kwh'])], labels: [for (final r in chart) _day(r['taken_at']).substring(5)], height: 130)),
+              Panel(child: TrendChart(values: [for (final r in chart) _n(r['kwh'])], labels: [for (final r in chart) _day(r['taken_at']).substring(5)], height: 150, showValues: true)),
             ],
             secTitle('الفواتير'),
             if (reads.isEmpty) const Text('لا يوجد فواتير بعد', style: TextStyle(color: kMuted)),

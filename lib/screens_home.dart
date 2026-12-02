@@ -299,7 +299,7 @@ class _UsagePanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(color: kWarn.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [Icon(ic('alert'), size: 16, color: kWarn), const SizedBox(width: 8), Expanded(child: Text(t(alert == 'high' ? 'usage_high' : 'usage_low'), style: const TextStyle(color: kWarn, fontWeight: FontWeight.w700, fontSize: 13.5)))])),
-      TrendChart(values: [for (final r in rs) r.kwh], labels: [for (final r in rs) '${r.date.month}/${r.date.day}'], height: 130),
+      TrendChart(values: [for (final r in rs) r.kwh], labels: [for (final r in rs) '${r.date.month}/${r.date.day}'], height: 150, showValues: true),
     ]));
   }
 }

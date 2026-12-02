@@ -4,7 +4,8 @@ import 'ui.dart';
 
 /// Smooth area/line chart for a short series, drawn in-app (no external service).
 class TrendChart extends StatelessWidget {
-  const TrendChart({super.key, required this.values, required this.labels, this.color = kAmber, this.height = 150});
+  const TrendChart({super.key, required this.values, required this.labels, this.color = kAmber, this.height = 150, this.showValues = false});
+  final bool showValues;
   final List<double> values;
   final List<String> labels;
   final Color color;
@@ -13,18 +14,20 @@ class TrendChart extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
       height: height,
       width: double.infinity,
-      child: CustomPaint(painter: _TrendPainter(values, labels, color)));
+      child: CustomPaint(painter: _TrendPainter(values, labels, color, showValues)));
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.v, this.l, this.c);
+  _TrendPainter(this.v, this.l, this.c, this.sv);
+  final bool sv;
   final List<double> v;
   final List<String> l;
   final Color c;
   @override
   void paint(Canvas canvas, Size s) {
     if (v.isEmpty) return;
-    const bottom = 20.0, top = 8.0;
+    const bottom = 20.0;
+    final top = sv ? 24.0 : 8.0;
     final h = s.height - bottom - top;
     final mx = max(1.0, v.reduce(max));
     final dx = v.length == 1 ? 0.0 : s.width / (v.length - 1);
@@ -46,6 +49,10 @@ class _TrendPainter extends CustomPainter {
     for (var i = 0; i < v.length; i++) {
       canvas.drawCircle(pt(i), 4.5, Paint()..color = Colors.white);
       canvas.drawCircle(pt(i), 3, Paint()..color = c);
+      if (sv) {
+        final vp = TextPainter(text: TextSpan(text: v[i].round().toString(), style: const TextStyle(color: kInk, fontSize: 11.5, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
+        vp.paint(canvas, Offset((pt(i).dx - vp.width / 2).clamp(0.0, s.width - vp.width), pt(i).dy - 8 - vp.height));
+      }
       final tp = TextPainter(text: TextSpan(text: l[i], style: const TextStyle(color: kMuted, fontSize: 10.5)), textDirection: TextDirection.ltr)..layout();
       final x = (pt(i).dx - tp.width / 2).clamp(0.0, s.width - tp.width);
       tp.paint(canvas, Offset(x, s.height - 15));
@@ -53,7 +60,7 @@ class _TrendPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _TrendPainter o) => o.v != v || o.c != c;
+  bool shouldRepaint(covariant _TrendPainter o) => o.v != v || o.c != c || o.sv != sv;
 }
 
 /// Ring showing a 0..1 share, with a centered label.
